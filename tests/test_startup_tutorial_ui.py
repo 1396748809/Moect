@@ -7,7 +7,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect,sync_playwright
 from core.themes import ACCENTS,palette
 from tests.test_resources import PNG
 
@@ -54,6 +54,7 @@ class StartupTutorialUiTests(unittest.TestCase):
             }else if(action==='tutorial_status')result={seen:(payload.kind==='app'?window.__fixture.seen:window.__fixture.assets_seen)||localStorage.getItem('synthetic-tutorial-'+payload.kind)==='seen'};
             else if(action==='tutorial_seen'){localStorage.setItem('synthetic-tutorial-'+payload.kind,'seen');result={seen:true};}
             else if(action==='sessions'){await new Promise(resolve=>setTimeout(resolve,100));result=[];}
+            else if(action==='mcp_config')result={command:'D:/Moect test/MoectMCP.exe',args:['--data-dir','D:/本地归档']};
             else if(action==='startup_reconnect')result=window.__fixture.seen?{job:'synthetic-reconnect'}:{skipped:true};
             else if(action==='online_status'||action==='online_check')result=online;
             else if(action==='notice_focus')result={remaining:window.__fixture.read_remaining};
@@ -116,6 +117,39 @@ class StartupTutorialUiTests(unittest.TestCase):
         page.wait_for_selector('.app-onboarding',state='detached')
         page.wait_for_selector('.asset-tutorial')
         self.assertEqual(page.evaluate("localStorage.getItem('synthetic-tutorial-moments')"),'seen')
+
+    def test_mcp_help_is_manual_full_window_and_copies_the_local_config(self):
+        page=self.page(seen=True)
+        page.context.grant_permissions(['clipboard-read','clipboard-write'])
+        page.get_by_role('button',name='设置',exact=True).click()
+        trigger=page.locator('.settings-help').get_by_role('button',name='MCP接口教程',exact=True)
+        dialog=page.get_by_role('dialog',name='MCP接口教程',exact=True)
+        expect(trigger).to_be_visible()
+        expect(dialog).to_have_count(0)
+        self.assertFalse(page.evaluate("window.__calls.includes('mcp_config')"))
+
+        trigger.click()
+        expect(dialog).to_be_visible()
+        self.assertEqual(dialog.bounding_box(),{'x':0,'y':0,'width':1080,'height':800})
+        dialog.get_by_role('button',name='复制配置',exact=True).click()
+        expect(dialog.get_by_role('status')).to_have_text('已复制')
+        config=json.loads(page.evaluate('navigator.clipboard.readText()'))['mcpServers']['moect']
+        self.assertEqual(config,{'command':'D:/Moect test/MoectMCP.exe','args':['--data-dir','D:/本地归档']})
+
+        page.keyboard.press('Escape')
+        expect(dialog).to_have_count(0)
+        expect(trigger).to_be_focused()
+        trigger.click()
+        dialog.get_by_role('button',name='返回设置',exact=True).click()
+        expect(dialog).to_have_count(0)
+        expect(trigger).to_be_focused()
+
+        trigger.click()
+        page.evaluate("window.__wce.setTab('tasks')")
+        expect(dialog).to_have_count(0)
+        page.get_by_role('button',name='设置',exact=True).click()
+        expect(trigger).to_be_visible()
+        expect(dialog).to_have_count(0)
 
     def test_new_guide_covers_button_roles_and_page_guides_show_once_with_replay(self):
         page=self.page(saved_account=True,assets_seen=False)

@@ -10,7 +10,7 @@ import {Tooltip,TooltipContent,TooltipTrigger} from '@/components/ui/tooltip'
 import {call} from './native'
 
 const active=(s:string)=>s==='running'||s==='queued'
-const names:Record<string,string>={queued:'等待中',running:'进行中',completed:'已完成',failed:'失败',cancelled:'已取消',interrupted:'已中断',discarded:'未保存'}
+const names:Record<string,string>={queued:'等待中',running:'进行中',completed:'已完成',failed:'失败',cancelled:'已取消',interrupted:'已中断',discarded:'未保存',no_match:'无匹配消息'}
 const date=(s:any)=>s?new Date(typeof s==='number'?s*1000:s.replace(' ','T')).toLocaleDateString('zh-CN'):''
 
 type SessionProgress = {name:string; status:string; scanned:number; count:number; total:number|null; detail?:string}
@@ -82,8 +82,10 @@ function BatchSessionProgress({id,status,panelId}:{id:string;status:string;panel
   {data&&<>
    <ul aria-label="各会话导出进度" className="max-h-64 divide-y divide-border/60 overflow-y-auto pr-1">
     {data.rows.map((row,index)=>{
-     const percent=row.status==='completed'||row.status==='discarded'?100:Math.min(99,Math.floor(row.scanned*100/Math.max(row.total??0,1)))
+     const percent=['completed','discarded','no_match'].includes(row.status)?100:Math.min(99,Math.floor(row.scanned*100/Math.max(row.total??0,1)))
      const tone=row.status==='failed'?'text-destructive':row.status==='running'?'text-primary':'text-muted-foreground'
+     const countLabel=row.status==='completed'?'已导出 '+row.count.toLocaleString()+' 条':
+      row.total===null?'待统计':row.scanned.toLocaleString()+' / '+row.total.toLocaleString()+' 条'
      return <li key={offset+index} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-1 py-2.5">
       <span className="truncate font-medium text-foreground" title={row.name}>{row.name}</span>
       <span className={tone}>{names[row.status]}</span>
@@ -91,8 +93,8 @@ function BatchSessionProgress({id,status,panelId}:{id:string;status:string;panel
        <Progress value={percent} aria-label={row.name+"的导出进度"} className="h-1.5 flex-1 [&_[data-slot=progress-indicator]]:bg-primary"/>
        <span className="w-8 text-right tabular-nums text-muted-foreground">{percent}%</span>
       </div>
-      <span className="tabular-nums text-muted-foreground" title={'已导出 '+row.count.toLocaleString()+' 条'}>
-       {row.total===null?'待统计':(row.scanned.toLocaleString()+' / '+row.total.toLocaleString()+' 条')}
+      <span className="tabular-nums text-muted-foreground">
+       {countLabel}
       </span>
       {row.status==='running'&&row.detail&&<span className="col-span-2 text-muted-foreground">{row.detail}</span>}
      </li>
@@ -111,10 +113,11 @@ export function TaskRow({task:t,compact=false,onAction,onDelete}:{task:any,compa
  const [expanded,setExpanded]=useState(false)
  const panelId='batch-progress-'+t.id
  const unit=t.category==='stickers'?'张表情':t.category==='moments'?'条朋友圈':t.category==='favorites'?'条收藏':compact?'条':'条消息'
+ const openLabel=t.format==='sqlite'?(t.compressed?'打开压缩包':'打开归档文件夹'):'打开导出文件'
  const summary=t.resource_summary
  const badge=<Badge className={`text-[11px] px-1.5 py-0 rounded-full border-0 ${t.status==='completed'?'text-green-700 bg-green-50 dark:text-green-300 dark:bg-green-950/40':active(t.status)?'text-blue-700 bg-blue-50 dark:text-blue-300 dark:bg-blue-950/40':t.status==='failed'?'text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-950/40':'text-zinc-700 bg-zinc-100 dark:text-zinc-300 dark:bg-zinc-800'}`}>{names[t.status]}</Badge>
  const metadata=<>
-  <span>{t.format==='stickers'?'表情包':t.format==='moments'?'朋友圈':t.format==='favorites'?'收藏':t.format?.toUpperCase()}</span>
+  <span>{t.format==='stickers'?'表情包':t.format==='moments'?'朋友圈':t.format==='favorites'?'收藏':t.format==='sqlite'?'SQLite':t.format?.toUpperCase()}</span>
   <span>{date(t.created_at)}</span>
   {t.kind==='export'&&<span>{(t.count||0).toLocaleString()} {unit}</span>}
   {!compact&&t.start_time&&<span className="font-medium">{date(t.start_time)} ~ {date(t.end_time)}</span>}
@@ -156,7 +159,7 @@ export function TaskRow({task:t,compact=false,onAction,onDelete}:{task:any,compa
   <div className="ml-3 flex items-center gap-1.5 flex-shrink-0">
    {t.status==='failed'&&<Button size="sm" variant="ghost" className="h-8 w-8 rounded-full p-0" title="导出此任务的诊断信息" onClick={()=>onAction('choose_diagnostics',t.id)}><FileSearch className="w-4 h-4"/></Button>}
    {active(t.status)&&<Button size="sm" variant="ghost" className="h-8 w-8 rounded-full p-0" title="停止" onClick={()=>onAction('cancel',t.id)}><Square className="w-4 h-4"/></Button>}
-   {t.status==='completed'&&t.kind==='export'&&<><Button size="sm" variant="ghost" className="h-8 w-8 rounded-full p-0" title="打开文件位置" onClick={()=>onAction('open_task_folder',t.id)}><FolderOpen className="w-4 h-4"/></Button><Button size="sm" variant="ghost" className="h-8 w-8 rounded-full p-0" title="打开导出文件" aria-label="打开导出文件" onClick={()=>onAction('open_export',t.id)}><FileText className="w-4 h-4" aria-hidden="true"/></Button></>}
+   {t.status==='completed'&&t.kind==='export'&&<><Button size="sm" variant="ghost" className="h-8 w-8 rounded-full p-0" title="打开文件位置" onClick={()=>onAction('open_task_folder',t.id)}><FolderOpen className="w-4 h-4"/></Button><Button size="sm" variant="ghost" className="h-8 w-8 rounded-full p-0" title={openLabel} aria-label={openLabel} onClick={()=>onAction('open_export',t.id)}><FileText className="w-4 h-4" aria-hidden="true"/></Button></>}
    {!compact&&!active(t.status)&&<Button size="sm" variant="ghost" className="h-8 w-8 rounded-full p-0 text-muted-foreground/50 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30" title="删除记录" onClick={()=>onDelete(t)}><Trash2 className="w-4 h-4"/></Button>}
   </div>
  </div>

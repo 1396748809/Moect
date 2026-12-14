@@ -166,8 +166,12 @@ def folder_sizes(folder, cancel=lambda: None, *, files=None):
         cancel()
         result['bytes'] += size
         parts = path.relative_to(folder).parts
-        if 'resources' in parts:
+        if parts[0] in ('media', 'media-extra') and len(parts) > 2:
+            category = parts[-2]
+        elif 'resources' in parts:
             index = parts.index('resources')
             category = parts[index + 1] if len(parts) > index + 2 else 'other'
-            result['resources'][category] = result['resources'].get(category, 0) + size
+        else:
+            continue
+        result['resources'][category] = result['resources'].get(category, 0) + size
     return result

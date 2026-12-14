@@ -478,6 +478,8 @@ class OfflinePrintingTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def test_chat_pagination_keeps_the_selected_colors_on_hover(self):
+        from playwright.sync_api import expect
+
         with closing(Archive(fixture(self.root/'分页数据库', count=81))) as archive:
             for mode, accent in (('light', 'violet'), ('dark', 'blue')):
                 with self.subTest(mode=mode, accent=accent):
@@ -492,11 +494,16 @@ class OfflinePrintingTests(unittest.TestCase):
                     other = self.page.locator('#page-buttons button:not([aria-current])')
                     colors = 'button=>{const style=getComputedStyle(button);return [style.backgroundColor,style.color,style.borderColor]}'
                     self.page.locator('h1').hover()
+                    date = self.page.locator('moect-date-range [part="trigger"]')
+                    for button in (date, self.page.locator('#go'), self.page.locator('#toggle-header'), other, current):
+                        expect(button).to_have_css('border-radius', '999px')
+                    self.assertEqual(other.evaluate(colors), date.evaluate(colors))
                     selected_colors = current.evaluate(colors)
                     current.hover()
                     self.assertEqual(current.evaluate(colors), selected_colors)
                     normal_colors = other.evaluate(colors)
                     other.hover()
+                    expect(other).to_have_css('border-top-color', selected_colors[0])
                     hovered_colors = other.evaluate(colors)
                     self.assertNotEqual(hovered_colors[0], normal_colors[0])
                     self.assertEqual(hovered_colors[1:], [selected_colors[0]]*2)
@@ -555,6 +562,9 @@ class OfflinePrintingTests(unittest.TestCase):
                 self.page.set_viewport_size({'width': 1200, 'height': 800})
                 self.page.goto((folder/'index.html').as_uri())
                 header, footer = self.page.locator('body > header'), self.page.locator('#archive-pagination')
+                controls = header.locator('input[type="search"], select, moect-date-range [part="trigger"]')
+                geometry = controls.evaluate_all('nodes => nodes.map(node => {const style=getComputedStyle(node);return [style.height,style.borderRadius]})')
+                self.assertEqual(geometry, [['32px', '999px']]*3)
                 self.assertEqual(header.evaluate('node => getComputedStyle(node).position'), 'sticky')
                 self.assertEqual(footer.evaluate('node => getComputedStyle(node).position'), 'fixed')
                 for bar in (header, footer):

@@ -77,6 +77,15 @@ export function ResourceButtonGuide({kind}:{kind:Kind}){
   </div>
 }
 
+export function TutorialTopBar({label}:{label:string}){
+  return <header className="tutorial-topbar">
+    <span className="tutorial-brand"><img src="./icon.svg" alt=""/>Moect</span>
+    <span className="tutorial-header-divider"/>
+    <span className="tutorial-header-label"><BookOpen size={13}/>{label}</span>
+    <WindowDragRegion/><WindowControls/>
+  </header>
+}
+
 export function AssetTutorial({kind,open,onClose}:{kind:Exclude<Kind,'app'>;open:boolean;onClose:()=>void}){
   const title=useRef<HTMLHeadingElement>(null)
   const sticker=kind==='stickers',favorite=kind==='favorites',name=sticker?'表情包':favorite?'收藏':'朋友圈'
@@ -103,7 +112,7 @@ export function AssetTutorial({kind,open,onClose}:{kind:Exclude<Kind,'app'>;open
     })
   }
   return <Dialog.Root open={open} onOpenChange={next=>{if(!next)onClose()}}><Dialog.Portal><Dialog.Content className="asset-tutorial" aria-describedby="asset-tutorial-description" onPointerDownOutside={event=>event.preventDefault()} onInteractOutside={event=>event.preventDefault()} onOpenAutoFocus={event=>{event.preventDefault();title.current?.focus()}}>
-    <header className="tutorial-topbar"><span className="tutorial-brand"><img src="./icon.svg" alt=""/>Moect</span><span className="tutorial-header-divider"/><span className="tutorial-header-label"><BookOpen size={13}/>{name} · 新手教程</span><WindowDragRegion/><WindowControls/></header>
+    <TutorialTopBar label={name+' · 新手教程'}/>
     <main className="tutorial-main"><div className="tutorial-hero"><Dialog.Title ref={title} tabIndex={-1}>{name}怎么导出？</Dialog.Title><Dialog.Description id="asset-tutorial-description">{sticker?'微信打开分类 → Moect 刷新 → 勾选分类导出。':favorite?'微信打开收藏 → Moect 刷新 → 勾选收藏导出。':'微信打开内容 → Moect 刷新 → 检查预览后导出。'}</Dialog.Description><span className="tutorial-hero-count">01 <i/> 02 <i/> 03</span></div>
       <div className="tutorial-steps">{steps.map(([title,copy],index)=><section className="tutorial-step" key={title}><div className="tutorial-step-number"><span>0{index+1}</span>{index===0?'在微信':index===1?'在 Moect':'保存到电脑'}</div>{index===0?<BrowseIllustration kind={kind}/>:index===1?<RefreshIllustration kind={kind}/>:<ExportIllustration kind={kind}/>}<h2>{title}</h2><p>{copy}</p>{index<2&&<FlowArrow/>}</section>)}</div>
       <ResourceButtonGuide kind={kind}/>

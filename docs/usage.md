@@ -1,5 +1,7 @@
 # Moect 使用指南
 
+本页适用于 Windows。如使用 M 系列 Mac，请阅读 [Mac 使用指南](macos.md)。
+
 ## 安装与升级
 
 从 [Releases](https://github.com/mofan6/Moect/releases/latest) 下载对应版本的 `Moect-版本号-Setup-x64.exe`，双击后选择安装位置，并勾选是否创建桌面快捷方式，再点击“安装”。软件默认安装在当前用户的 `%LOCALAPPDATA%\Programs\Moect`，可自行更改，无需预装 Python 或 Node.js。缺少 WebView2 时，安装器通过 Microsoft 官方引导程序自动安装，需要网络连接。
@@ -40,7 +42,11 @@
 
 ## 导出与阅读
 
-支持 HTML / JSON / JSONL / TXT / CSV / Markdown / Excel，可选择导出时间和关键词。
+支持 HTML / JSON / JSONL / TXT / CSV / Markdown / Excel / SQLite，可选择导出时间和关键词。
+
+用于 Chatlog Web 时，在会话导出的格式栏选择 SQLite。若导出为 ZIP，请先解压。在 Chatlog Web 的「数据来源」导入 `chatlog.db`，再关联 `media` 文件夹。有编号子目录时，请按编号逐个关联。每批最多 200 个附件，总大小最多 512 MiB。原始附件、空文件及单个超过 128 MiB 的附件保存在 `media-extra`，供单独处理。
+
+合并转发等复杂消息会保存为可读文本。超过 Chatlog Web 单条 1 MiB 限制的消息会显示一段预览，全文可从 SQLite 消息表的 `full_message_content` 列读取。
 
 单个会话的外层目录按“昵称_UID_日期时间”命名。批量导出共用一个“批量导出_日期时间”目录，每个会话有自己的子文件夹。开启 ZIP 后，批量导出只生成一个压缩包，解压后可看到完整的目录和会话列表。
 

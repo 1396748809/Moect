@@ -1,6 +1,6 @@
 ; Build with scripts/installer/build.ps1 after python scripts/build.py.
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.4.1"
 #endif
 
 [Setup]
@@ -32,7 +32,7 @@ DisableStartupPrompt=yes
 ShowLanguageDialog=no
 UsePreviousAppDir=yes
 CloseApplications=yes
-CloseApplicationsFilter=Moect.exe
+CloseApplicationsFilter=Moect.exe,MoectMCP.exe
 RestartApplications=no
 SetupMutex=MoectInstaller-7BD858AA-F92D-42B1-8460-78BE91A66316
 VersionInfoVersion={#AppVersion}

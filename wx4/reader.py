@@ -797,6 +797,13 @@ class Wx4Data:
         title = root.findtext('title', '')
         desc = root.findtext('des', '')
         url = root.findtext('url', '')
+        # WeChat 4.x also stores pats as appmsg 62. Some versions only save a title.
+        if sub_i == 62:
+            pat = root.find('pat')
+            if pat is not None or ('拍了拍' in title and not url.strip() and root.find('finderFeed') is None):
+                text = title.strip() or self._system_text(pat, content, self.name_of)
+                out.update(kind='system', text=text)
+                return out
         if sub_i == 1:
             out.update(kind='text', text=title or desc or content, extra={})
             return out

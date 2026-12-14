@@ -100,7 +100,7 @@ class Release125UiTests(unittest.TestCase):
                 || ['queued','running'].includes(task.status));
               result={state,deleted:previous-state.tasks.length};
             }
-            else if(action==='open_task_folder'||action==='source')window.__exportActions.push({action,payload});
+            else if(action==='open_task_folder'||action==='open_export'||action==='source')window.__exportActions.push({action,payload});
             else if(action==='storage_info')result={path:state.storage_dir,bytes:2048,roots:[{path:state.storage_dir,current:true,bytes:2048,categories:{archives:1024,previews:1024}}]};
             else if(action==='storage_cleanup'||action==='choose_cache')result={job:'synthetic-storage'};
             else if(action==='choose_diagnostics')result={path:'Synthetic report.json'};
@@ -135,9 +135,9 @@ class Release125UiTests(unittest.TestCase):
 
     def test_completed_task_resource_help_shows_counts_on_hover_and_keyboard_focus(self):
         tasks = [
-            dict(id='mixed', kind='export', category='sessions', title='有缺失资源的会话', status='completed',
+            dict(id='mixed', kind='export', category='sessions', format='sqlite', title='有缺失资源的会话', status='completed',
                  resource_summary=dict(available=41, missing=30, encrypted=2, unsupported=0, corrupt=1)),
-            dict(id='skipped', kind='export', category='sessions', title='仅跳过附件的会话', status='completed',
+            dict(id='skipped', kind='export', category='sessions', format='sqlite', title='仅跳过附件的会话', status='completed',
                  resource_summary=dict(skipped=4)),
         ]
         page, errors = self.app(tasks=tasks)
@@ -247,6 +247,12 @@ class Release125UiTests(unittest.TestCase):
         self.assertEqual(toaster.get_by_text('刚完成的收藏',exact=True).count(),0)
         self.assertEqual(toaster.get_by_text('上一次运行的导出',exact=True).count(),0)
         star = toaster.get_by_role('link',name='去 GitHub 给 Moect 点 Star',exact=True)
+        expect(toaster).to_have_css('width', '328px')
+        description = toaster.locator('p').filter(has_text='如果 Moect 帮你省了点时间')
+        self.assertTrue(description.evaluate('''async node => {
+          await document.fonts.ready;
+          return node.offsetHeight <= parseFloat(getComputedStyle(node).lineHeight) + 1;
+        }'''))
         star.click()
         page.wait_for_function("window.__exportActions.some(({action,payload})=>action==='source'&&payload.name==='project')")
         action = toaster.get_by_role('button',name='打开文件位置',exact=True)
@@ -261,6 +267,83 @@ class Release125UiTests(unittest.TestCase):
         toaster.get_by_role('button',name='关闭',exact=True).click()
         completed.wait_for(state='hidden')
         self.assertEqual(errors,[])
+
+    def test_sqlite_task_progress_completion_actions_and_history_cleanup(self):
+        previous = dict(id='old-sqlite', kind='export', format='sqlite', category='sessions',
+                        title='已有 SQLite 归档', status='completed')
+        page, errors = self.app(tasks=[previous])
+        page.locator('#nav-tasks').click()
+        page.locator('[aria-label="任务分类"]').get_by_role('button', name='会话', exact=True).click()
+        toaster = page.locator('[data-qce-toaster]')
+        expect(toaster.get_by_text('导出完成', exact=True)).to_have_count(0)
+        page.evaluate("""() => {
+          const api=window.pywebview.api, invoke=api.invoke;
+          window.__sqliteBatch={id:'sqlite-batch',kind:'export',category:'sessions',format:'sqlite',
+            status:'running',progress:30,title:'批量 SQLite 归档',session_total:3,has_session_progress:true};
+          window.__fixtureTasks.unshift(window.__sqliteBatch);
+          api.invoke=async(action,payload)=>{
+            if(action==='task_session_progress'){
+              const rows=window.__sqliteBatch.status==='running'?
+                [{name:'合成群聊',status:'running',scanned:30,total:100,count:3}]:
+                [{name:'合成群聊',status:'completed',scanned:100,total:100,count:7},
+                 {name:'无结果的会话',status:'no_match',scanned:10,total:10,count:0},
+                 {name:'失败的会话',status:'failed',scanned:0,total:5,count:0}];
+              return {result:{rows,total:rows.length,limit:40}};
+            }
+            return invoke(action,payload);
+          };
+        }""")
+        toggle = page.get_by_role('button', name='批量 SQLite 归档', exact=True)
+        toggle.click()
+        progress = page.get_by_role('progressbar', name='合成群聊的导出进度', exact=True)
+        expect(progress).to_have_attribute('aria-valuenow', '30')
+        page.evaluate("""Object.assign(window.__sqliteBatch,{
+          status:'completed',progress:100,count:7,session_exported:1,session_failed:1,compressed:true,encrypted:true,
+          detail:'已保存 1 个会话，共 7 条消息，1 个会话无匹配消息，1 个会话未导出',
+          size_info:{bytes:2048,archive_bytes:1024,source_db_bytes:4096,resources:{audio:128}}
+        })""")
+        detail = page.get_by_role('list', name='各会话导出进度', exact=True)
+        expect(detail.get_by_text('无匹配消息', exact=True)).to_be_visible()
+        expect(detail.get_by_text('已导出 7 条', exact=True)).to_be_visible()
+        expect(detail.get_by_role('progressbar', name='无结果的会话的导出进度')).to_have_attribute('aria-valuenow', '100')
+        archive = page.get_by_role('button', name='打开压缩包', exact=True)
+        archive.click()
+        page.wait_for_function("window.__exportActions.some(x=>x.action==='open_export'&&x.payload.id==='sqlite-batch')")
+        expect(toaster.get_by_text('部分会话未导出', exact=True)).to_be_visible()
+        expect(toaster.get_by_text('导出完成', exact=True)).to_have_count(0)
+        expect(toaster.get_by_text('批量 SQLite 归档', exact=True)).to_have_count(0)
+        toaster.get_by_role('button', name='打开文件位置', exact=True).click()
+        page.wait_for_function("window.__exportActions.some(x=>x.action==='open_task_folder'&&x.payload.id==='sqlite-batch')")
+        expect(toaster.get_by_text('部分会话未导出', exact=True)).to_be_hidden()
+
+        page.evaluate("""window.__fixtureTasks.unshift({id:'new-sqlite',kind:'export',category:'sessions',
+          format:'sqlite',status:'completed',title:'新 SQLite 归档',count:3})""")
+        expect(page.get_by_role('button', name='打开归档文件夹', exact=True)).to_have_count(2)
+        expect(toaster.get_by_text('导出完成', exact=True)).to_have_count(1)
+        page.get_by_role('button', name='清空', exact=True).click()
+        dialog = page.get_by_role('dialog', name='清空会话任务记录', exact=True)
+        dialog.get_by_role('button', name='确认清理', exact=True).click()
+        expect(page.get_by_text('这个分类暂无任务记录', exact=True)).to_be_visible()
+        expect(toaster.get_by_text('导出完成', exact=True)).to_have_count(0)
+        expect(toaster.get_by_role('button', name='打开文件位置', exact=True)).to_have_count(0)
+        self.assertEqual(errors, [])
+
+    def test_sqlite_completion_appears_when_the_tutorial_closes(self):
+        page, errors = self.app()
+        page.locator('#nav-settings').click()
+        page.get_by_role('button', name='重新播放入门教程', exact=True).click()
+        tutorial = page.locator('.app-onboarding')
+        expect(tutorial).to_be_visible()
+        toaster = page.locator('[data-qce-toaster]')
+        expect(toaster).to_have_count(0)
+        page.evaluate("""window.__fixtureTasks.unshift({id:'sqlite-during-guide',kind:'export',category:'sessions',
+          format:'sqlite',status:'completed',title:'教程期间完成的归档',count:3})""")
+        page.wait_for_function("() => window.__wce.state.tasks.some(task=>task.id==='sqlite-during-guide')")
+        expect(toaster).to_have_count(0)
+        tutorial.locator('.onboarding-skip').click()
+        expect(tutorial).to_be_hidden()
+        expect(toaster.get_by_text('导出完成', exact=True)).to_have_count(1)
+        self.assertEqual(errors, [])
 
     def test_glass_notifications_overlap_until_hovered(self):
         page, errors = self.app()
@@ -285,6 +368,7 @@ class Release125UiTests(unittest.TestCase):
           return !front.hasAttribute('data-stack-front') && getComputedStyle(front).backdropFilter.includes('blur(5px)') &&
                  back.getBoundingClientRect().bottom < front.getBoundingClientRect().top;
         }""")
+        self.assertEqual(cards.evaluate_all('nodes => nodes.map(node => node.offsetWidth)'), [328, 328])
         self.assertEqual(errors, [])
 
     def test_export_waits_for_preferences_before_enabling_start(self):
@@ -838,6 +922,79 @@ class Release125UiTests(unittest.TestCase):
         page.get_by_role('button', name='预览会话 示例公众号').wait_for()
         self.assertEqual(page.get_by_role('button', name='预览会话 示例公众号').count(), 1)
         self.assertEqual(page.get_by_role('button', name='预览会话 普通好友').count(), 0)
+        expect(page.get_by_role('button', name='清除', exact=True)).to_have_count(0)
+        page.get_by_role('button', name='公众号 / 服务号 (1)', exact=True).click()
+        page.get_by_role('menuitem', name='全部 (4)', exact=True).click()
+        expect(page.get_by_role('button', name='预览会话 普通好友')).to_be_visible()
+        search = page.get_by_placeholder('搜索会话名称、备注或 ID...')
+        search.fill('示例公众号')
+        expect(page.get_by_role('button', name='预览会话 普通好友')).to_have_count(0)
+        expect(page.get_by_role('button', name='清除', exact=True)).to_have_count(0)
+        search.clear()
+        expect(page.get_by_role('button', name='预览会话 普通好友')).to_be_visible()
+        self.assertEqual(errors, [])
+
+    def test_sqlite_is_available_directly_in_the_chat_export(self):
+        page, errors = self.app()
+        export = page.get_by_role('dialog', name='批量导出聊天记录', exact=True)
+        formats = export.get_by_role('group', name='导出格式', exact=True)
+        page.locator('#nav-settings').click()
+        expect(page.get_by_role('button', name='打开已有备份', exact=True)).to_be_visible()
+        expect(page.get_by_role('button', name='更多导出格式', exact=True)).to_have_count(0)
+
+        page.evaluate("""() => {
+          const api = window.pywebview.api, invoke = api.invoke;
+          api.invoke = async (action, payload) => {
+            if (action === 'choose_output') {
+              await new Promise(resolve => window.__finishOutputPicker = resolve);
+              return invoke('settings', {export_dir:'D:/合成归档 #1'});
+            }
+            return invoke(action, payload);
+          };
+          window.__wce.chooseItems(['friend','sample@chatroom']);
+        }""")
+        sqlite = formats.get_by_role('button', name='SQLite', exact=True)
+        expect(formats.get_by_role('button').last).to_have_text('SQLite')
+        sqlite.click()
+        expect(sqlite).to_have_attribute('aria-pressed', 'true')
+        expect(export.get_by_text('在 Chatlog Web 导入 chatlog.db，再按文件夹关联媒体。', exact=True)).to_be_visible()
+        export.get_by_role('button', name='自定义', exact=True).click()
+        calendar = export.get_by_role('dialog', name='选择时间范围（北京时间）', exact=True)
+        days = calendar.locator('.day')
+        first, last = days.nth(4), days.nth(10)
+        first_date, last_date = first.get_attribute('aria-label'), last.get_attribute('aria-label')
+        first.click()
+        last.click()
+        calendar.get_by_role('button', name='应用并确定', exact=True).click()
+        expect(calendar).to_be_hidden()
+        export.get_by_role('switch', name='包含系统消息', exact=True).click()
+        export.get_by_role('switch', name='不导出视频', exact=True).click()
+        export.get_by_role('textbox', name='关键词过滤', exact=True).fill('合成关键词')
+        export.get_by_role('switch', name='使用密码加密压缩包', exact=True).click()
+        export.get_by_label('压缩包密码', exact=True).fill('synthetic-password')
+
+        path = export.get_by_role('textbox', name='导出路径', exact=True)
+        expect(path).to_have_value('Synthetic exports')
+        export.get_by_role('button', name='选择文件夹', exact=True).click()
+        start = export.get_by_role('button', name='开始批量导出', exact=True)
+        expect(start).to_be_disabled()
+        page.wait_for_function("typeof window.__finishOutputPicker==='function'")
+        page.evaluate("window.__finishOutputPicker()")
+        expect(path).to_have_value('D:/合成归档 #1')
+        expect(start).to_be_enabled()
+        start.click()
+        page.wait_for_function("window.__payloads.at(-1)?.format==='sqlite'")
+        payload = page.evaluate('window.__payloads.at(-1)')
+        self.assertEqual(set(payload['sessions']), {'friend', 'sample@chatroom'})
+        self.assertEqual(payload['timeRange'], 'custom')
+        self.assertTrue(payload['start'].startswith(first_date) and payload['end'].startswith(last_date))
+        self.assertEqual(payload['query'], '合成关键词')
+        self.assertEqual(payload['includeSystemMessages'], False)
+        self.assertEqual(payload['skipDownloadResourceTypes'], ['video'])
+        self.assertTrue(payload['archiveZip'] and payload['archiveEncrypt'])
+        self.assertEqual(payload['archivePassword'], 'synthetic-password')
+        self.assertEqual(page.evaluate('window.__wce.state.export_dir'), 'D:/合成归档 #1')
+        expect(export).to_be_hidden()
         self.assertEqual(errors, [])
 
     def test_archive_options_remember_password_presence_and_xlsx_reaches_backend(self):
@@ -999,6 +1156,7 @@ class Release125UiTests(unittest.TestCase):
         connect = page.get_by_role('dialog', name='连接微信', exact=True)
         hint = connect.get_by_text('请先打开电脑微信并登录', exact=True)
         hint.wait_for()
+        expect(connect.get_by_text('请先打开并登录电脑微信', exact=True)).to_have_count(0)
         hint_box = hint.bounding_box()
         button_box = connect.get_by_role('button', name='重新检测', exact=True).bounding_box()
         self.assertAlmostEqual(hint_box['y']+hint_box['height']/2, button_box['y']+button_box['height']/2, delta=1)
@@ -1339,7 +1497,7 @@ class Release125UiTests(unittest.TestCase):
                 self.assertGreater(inset[2], 0)
                 page.set_viewport_size({'width': 1062, 'height': 680})
                 formats = dialog.get_by_role('group', name='导出格式', exact=True)
-                expect(formats.get_by_role('button')).to_have_count(7)
+                expect(formats.get_by_role('button')).to_have_text(['HTML', 'JSON', 'TXT', 'CSV', 'JSONL', 'MD', 'XLSX', 'SQLite'])
                 self.assertTrue(formats.evaluate("""group => {
                   const tops = [...group.querySelectorAll('button')].map(button => button.offsetTop);
                   return tops.every(top => top === tops[0]) && group.scrollWidth === group.clientWidth;

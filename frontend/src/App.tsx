@@ -37,14 +37,27 @@ const titles:Record<string,string>={overview:'概览',sessions:'会话',tasks:'�
 const active=(status:string)=>status==='queued'||status==='running'
 const report=(error:any)=>toast.error('操作未完成',{description:error.message,duration:Infinity})
 
-function notifyExportComplete(taskId:string){
-  toast.success(<span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" aria-hidden="true"/>导出完成</span>,{
+const exportToastId=(taskId:string)=>'export-complete-'+taskId
+
+function notifyExportComplete(task:{id:string;session_failed?:number}){
+  const options={
+    id:exportToastId(task.id),
     duration:8000,
+    action:{label:'打开文件位置',onClick:()=>void call('open_task_folder',{id:task.id}).catch(report)},
+  }
+  if(task.session_failed){
+    toast.warning('部分会话未导出',{
+      ...options,
+      description:`${task.session_failed.toLocaleString()} 个会话导出失败，详情见任务记录。`,
+    })
+    return
+  }
+  toast.success(<span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-primary" aria-hidden="true"/>导出完成</span>,{
+    ...options,
     description:<p>如果 Moect 帮你省了点时间，欢迎点个 <button type="button" role="link"
         aria-label="去 GitHub 给 Moect 点 Star"
         className="cursor-pointer rounded-sm text-primary underline underline-offset-3 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         onClick={()=>void call('source',{name:'project'}).catch(report)}>Star</button>。</p>,
-    action:{label:'打开文件位置',onClick:()=>void call('open_task_folder',{id:taskId}).catch(report)},
   })
 }
 
@@ -53,6 +66,7 @@ export function App(){
   const [state,setState]=useState<any>(null),[tab,setTab]=useState('overview'),[sidebar,setSidebar]=useState(true)
   const onboarding=useAssetTutorial('app',!!state),demoReturnTab=useRef('overview')
   const [assetOverlayOpen,setAssetOverlayOpen]=useState(false)
+  const [mcpTutorialOpen,setMcpTutorialOpen]=useState(false)
   const [imageRecoveryHelpOpen,setImageRecoveryHelpOpen]=useState(false),[startingImageRecovery,setStartingImageRecovery]=useState(false)
   const [sessions,setSessions]=useState<any[]>([]),[loading,setLoading]=useState(false)
   const [batch,setBatch]=useState(false),[selected,setSelected]=useState(new Set<string>())
@@ -87,10 +101,16 @@ export function App(){
       for(const [key,value] of Object.entries(data.appearance||{}))root.style.setProperty('--'+key,String(value))
     }
     if(!changed)return false
+    if(current){
+      const taskIds=new Set(data.tasks.map((task:any)=>task.id))
+      for(const task of current.tasks){
+        if(task.kind==='export'&&task.status==='completed'&&!taskIds.has(task.id))toast.dismiss(exportToastId(task.id))
+      }
+    }
     for(const task of data.tasks){
       if(task.kind!=='export'||task.status!=='completed'||notifiedExports.current.has(task.id))continue
       notifiedExports.current.add(task.id)
-      if(current)notifyExportComplete(task.id)
+      if(current)notifyExportComplete(task)
     }
     return true
   },[])
@@ -277,6 +297,7 @@ export function App(){
   // Test hooks exercise this same page and bridge, using only fictional records.
   window.__wce={setTab,demo,chooseItems,closePreview:()=>setPreviewOpen(false),showPreview,sessions,state}
   if(!state)return <div className="h-screen grid place-items-center bg-background"><Loader size={24}/></div>
+  const tutorialOpen=onboarding.open||assetOverlayOpen||mcpTutorialOpen
   const tasks=state.tasks,exports=tasks.filter((t:any)=>t.kind==='export'),stats={total:exports.length,running:exports.filter((t:any)=>active(t.status)).length,completed:exports.filter((t:any)=>t.status==='completed').length}
   const overviewStats=state.library?stats:{total:0,running:0,completed:0}
   const connectBusy=connecting||tasks.some((t:any)=>t.kind==='connect'&&active(t.status))
@@ -291,18 +312,18 @@ export function App(){
   {onboarding.checked&&!onboarding.open&&(tab==='stickers'||tab==='moments')&&<AccountAssetsPage key={tab} kind={tab} library={state.library} busy={startingImageRecovery||tasks.some((t:any)=>['connect','refresh_assets','recover_images'].includes(t.kind)&&active(t.status))} timelineHelpHidden={state.moments_timeline_help_hidden} onHideTimelineHelp={()=>hideAssetHelp('moments_timeline_help_hidden')} onConnect={openConnect} onExportQueued={()=>{setTab('tasks');void refresh()}} onRefreshQueued={()=>void refresh()} onTutorialChange={setAssetOverlayOpen} onRecoverImages={requestImageRecovery}/>}
   {onboarding.checked&&!onboarding.open&&tab==='favorites'&&<FavoritesPage library={state.library} busy={startingImageRecovery||tasks.some((t:any)=>['connect','refresh_assets','recover_images'].includes(t.kind)&&active(t.status))} helpHidden={state.favorites_help_hidden} onHideHelp={()=>hideAssetHelp('favorites_help_hidden')} onConnect={openConnect} onExportQueued={()=>{setTab('tasks');void refresh()}} onRefreshQueued={()=>void refresh()} onOverlayChange={setAssetOverlayOpen} onRecoverImages={requestImageRecovery}/>}
   {tab==='tasks'&&<TasksPage tasks={tasks} onAction={(action,id)=>void nativeAction(action,{id})} onDelete={deleteTask} onChanged={update}/>}
-  {tab==='settings'&&<SettingsPage state={state} changingAppearance={changingAppearance} onTheme={theme} onAccent={accent} onAction={action=>void nativeAction(action)} onConnect={openConnect} onImport={importArchive} onDemo={demo} onTutorial={onboarding.show} onStorageChanged={async()=>{const next=await call('state');update(next);if(!next.library)resetSessionView();else if(!next.storage_busy)await load()}} onError={report}/> }
+  {tab==='settings'&&<SettingsPage state={state} changingAppearance={changingAppearance} onTheme={theme} onAccent={accent} onAction={action=>void nativeAction(action)} onConnect={openConnect} onImport={importArchive} onDemo={demo} onTutorial={onboarding.show} mcpTutorialOpen={mcpTutorialOpen} onMcpTutorialChange={setMcpTutorialOpen} onStorageChanged={async()=>{const next=await call('state');update(next);if(!next.library)resetSessionView();else if(!next.storage_busy)await load()}} onError={report}/> }
   {tab==='about'&&<AboutPage version={state.version} onSource={name=>void nativeAction('source',{name})}/> }
   </div></div></div>
   <MessagePreviewModal open={previewOpen} onClose={()=>setPreviewOpen(false)} chat={preview} triggerShape={previewTriggerShape} onRefresh={()=>reconnect(true)} refreshing={connectBusy} revision={state.library?.data_revision} onExport={(start,end,event)=>{if(preview)chooseItems([preview.id],start||end?{start,end}:undefined,event)}}/>
-  <BatchExportDialog open={exportOpen} onOpenChange={setExportOpen} items={exportItems} initialDateRange={exportDateRange} triggerShape={exportTriggerShape} onExport={exportChats}/>
+  <BatchExportDialog open={exportOpen} onOpenChange={setExportOpen} items={exportItems} outputDir={state.export_dir} onChooseOutput={()=>nativeAction('choose_output')} initialDateRange={exportDateRange} triggerShape={exportTriggerShape} onExport={exportChats}/>
   <Dialog open={connectOpen} onOpenChange={setConnectOpen}><DialogContent frosted triggerShape={connectTriggerShape} className="flex max-h-[calc(100vh-2rem)] w-[calc(100%_-_2rem)] flex-col gap-4 p-5 sm:p-8">
     <div className="shrink-0">
       <DialogTitle className="text-lg font-semibold">连接微信</DialogTitle>
       <DialogDescription className="mt-2 text-[13px] leading-relaxed">保持电脑微信已登录，软件会自动获取读取凭据、整理快照并载入会话。</DialogDescription>
     </div>
     {!detected&&!connectError?<div className="flex justify-center py-8"><Loader size={20}/></div>:<>
-      <p className="shrink-0 text-[13px] text-muted-foreground">{detected?.running?'已检测到运行中的微信，请确认已登录':'请先打开并登录电脑微信'}</p>
+      {detected?.running&&<p className="shrink-0 text-[13px] text-muted-foreground">已检测到运行中的微信，请确认已登录</p>}
       {!!detected?.accounts.length&&<div role="group" aria-label="微信账号" className="min-h-0 space-y-3 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
         {detected.accounts.map((a:any)=><div key={a.id} className="flex items-center gap-2 p-3 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] text-sm">
           <label className="flex flex-1 min-w-0 items-center gap-3 cursor-pointer"><input type="radio" name="wechat-account" checked={a.id===account} onChange={()=>setAccount(a.id)}/>
@@ -321,7 +342,7 @@ export function App(){
       <span className="mr-auto text-xs text-muted-foreground">{connectBusy?'正在整理，请等待完成':!detected?.running?'请先打开电脑微信并登录':!account?'请先选择账号或手动选择数据目录':''}</span><Button className="rounded-full" disabled={!account||!detected?.running||connectBusy} onClick={startConnect}>{connectBusy?'正在连接并整理':'连接并整理'}</Button>
     </div>
   </DialogContent></Dialog>
-  <AppTutorial open={onboarding.open} onClose={onboarding.close}/><OnlineCenter summary={state.online} sidebar={sidebar} blocked={!onboarding.checked||onboarding.open||assetOverlayOpen||imageRecoveryHelpOpen||connectOpen||previewOpen||exportOpen}/>
+  <AppTutorial open={onboarding.open} onClose={onboarding.close}/><OnlineCenter summary={state.online} sidebar={sidebar} blocked={!onboarding.checked||tutorialOpen||imageRecoveryHelpOpen||connectOpen||previewOpen||exportOpen}/>
   <ImageRecoveryHelp open={imageRecoveryHelpOpen} busy={startingImageRecovery} triggerShape={recoveryTriggerShape} onOpenChange={setImageRecoveryHelpOpen} onStart={startImageRecovery}/>
-  {onboarding.checked&&!onboarding.open&&!assetOverlayOpen&&<Toaster position="bottom-right" theme="macos"/>}</TooltipProvider>
+  {onboarding.checked&&!tutorialOpen&&<Toaster position="bottom-right" theme="macos"/>}</TooltipProvider>
 }

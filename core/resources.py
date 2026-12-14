@@ -126,7 +126,7 @@ class BatchMediaIndex:
 
 
 class ResourceStore:
-    def __init__(self,data,session,destination,cancel=lambda:None,status=None,options=None,preview=False, *, remote_media=True, batch_media=None, report=True):
+    def __init__(self,data,session,destination,cancel=lambda:None,status=None,options=None,preview=False, *, remote_media=True, batch_media=None, report=True, media_folder='resources'):
         self.data=data;self.session=session;self.out=Path(destination);self.cancel=cancel
         self.preview=preview;self.retry=False;self.sticker_decoder=None
         self.preview_flac = False
@@ -135,6 +135,7 @@ class ResourceStore:
         self.skipped=set(self.preferences['skip_resource_types'])
         self.avatars=AvatarStore.for_archive(data)
         self.batch_media = batch_media
+        self.media_folder = media_folder
         self.file_tables = ['main.files']
         self.dat_samples = None
         with ExitStack() as handles:
@@ -310,9 +311,18 @@ class ResourceStore:
         return found
 
     def _copy(self,source,category,blob=None,extension=None,status='available',role='main',identity_source=None):
-        self.cancel();identity=hashlib.sha256(str(identity_source or source).encode()).hexdigest()[:24]
+        self.cancel()
+        identity_source = str(identity_source or source)
         ext=extension or Path(source).suffix
-        dest=self.out/'resources'/category/(identity+ext)
+        if self.media_folder == 'media':
+            media_extension = ext.casefold()
+            identity = hashlib.sha256('\0'.join((self.session, category, identity_source, media_extension)).encode()).hexdigest()[:32]
+            if media_extension in ('.db', '.db-wal', '.db-shm'):
+                media_extension = '.bin'
+        else:
+            identity = hashlib.sha256(identity_source.encode()).hexdigest()[:24]
+            media_extension = ext
+        dest=self.out/self.media_folder/category/(identity+media_extension)
         dest.parent.mkdir(parents=True,exist_ok=True)
         if not dest.exists():
             if blob is not None:dest.write_bytes(blob)

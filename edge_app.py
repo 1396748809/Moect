@@ -9,6 +9,7 @@ import webview
 from core.service import Service
 from core.version import SOURCE_URLS
 from core.edge_chrome import NativeFrame
+from core.paths import app_data_root
 from core.window_state import DEFAULT_SIZE,MIN_SIZE,WindowPlacement
 from core.windows_shell import reveal_file
 
@@ -69,7 +70,9 @@ class Api:
                 reveal_file(svc.task_file(payload.get('id')))
                 result={'ok':True}
             elif action in ('open_export','open_output'):
-                if action=='open_export':target=svc.task_file(payload.get('id'))
+                if action=='open_export':
+                    target=svc.task_file(payload.get('id'))
+                    if target.suffix=='.db':target=target.parent
                 else:
                     target=Path(svc.config['export_dir']);target.mkdir(parents=True,exist_ok=True)
                 os.startfile(str(target));result={'ok':True}
@@ -83,6 +86,20 @@ class Api:
             elif action=='update_apply':
                 result=svc.online.prepare_apply()
                 window.destroy()
+            elif action=='mcp_config':
+                executable=Path(sys.executable)
+                if getattr(sys,'frozen',False):
+                    command=executable.with_name('MoectMCP.exe')
+                    args=[]
+                else:
+                    command=executable.with_name('python.exe')
+                    script=BASE/'mcp_server.py'
+                    if not script.is_file():return {'result':None}
+                    args=[str(script)]
+                data_dir=svc.root.resolve()
+                if data_dir!=app_data_root().resolve():
+                    args.extend(['--data-dir',str(data_dir)])
+                result={'command':str(command),'args':args} if command.is_file() else None
             else:
                 result=svc.call(action,payload)
                 if action=='settings':

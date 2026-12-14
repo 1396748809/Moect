@@ -10,28 +10,28 @@
 
 感谢大家的理解与支持！
 
-**Moect 是一个在 Windows 上读取、整理与导出微信聊天记录的桌面工具。**
+**Moect 是一个在电脑上读取、整理与导出微信聊天记录的桌面工具。**
 
 把好友和群聊、朋友圈、表情包与微信收藏留在自己的电脑里，随可用的头像、图片、视频和表情一起归档。导出的 HTML 可以离线阅读、搜索、按时间筛选，也可以展开合并转发。
 
 八种可记忆的主题色、深浅色外观与鸿蒙字体，以及熟悉的会话与任务布局。一次选择一个会话，或把多个会话一起保存下来。
 
-**[下载一键安装包](https://github.com/mofan6/Moect/releases/latest)** · **[使用指南](docs/usage.md)** · **[更新记录](CHANGELOG.md)** · **[反馈问题](https://github.com/mofan6/Moect/issues)**
+**[下载 Windows / Mac 版](https://github.com/mofan6/Moect/releases/latest)** · **[Windows 指南](docs/usage.md)** · **[Mac 指南](docs/macos.md)** · **[更新记录](CHANGELOG.md)** · **[反馈问题](https://github.com/mofan6/Moect/issues)**
 
 [![最新版本](https://img.shields.io/github/v/release/mofan6/Moect?color=8771cf&labelColor=282333&style=flat-square)](https://github.com/mofan6/Moect/releases/latest)
 [![下载量](https://img.shields.io/github/downloads/mofan6/Moect/total?color=8771cf&labelColor=282333&style=flat-square)](https://github.com/mofan6/Moect/releases)
 [![系统](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-8771cf?labelColor=282333&style=flat-square)](docs/usage.md)
 [![许可证](https://img.shields.io/badge/license-GPL--3.0-8771cf?labelColor=282333&style=flat-square)](LICENSE)
 
-## 1.4.0 更新
+## 1.4.1 更新
 
-- 会话预览里选好的时间范围会带到导出窗口，预览、导出和图片放大共用磨砂弹窗。
-- 朋友圈图片点开后优先看本地原图，收藏卡片的来源和预览按钮固定在底部。
-- 朋友圈、收藏和表情包导出少做重复读取，缓存表情也少写一套临时归档。
-- 更新下载进度更容易看到，启动公告现在也有弹跳动画。修复清空任务后卡在多选的问题。
-- 启动组件加载失败时，会提示怎么检查文件、重新解压或试用安装版。
+- 首次推出 Mac 预览版，可以打开本地备份，预览和导出聊天记录。
+- 会话导出新增 SQLite 格式，方便导入 Chatlog Web。可以按时间和关键词筛选，也能批量导出、打包压缩。[#41](https://github.com/mofan6/Moect/issues/41)
+- 新增只读 MCP 接口。接入后，Agent 可以直接查找会话、按需读取消息。设置里的「使用帮助」有接入教程。
+- 修复了部分「拍一拍」消息被误认成视频号的问题。[#31](https://github.com/mofan6/Moect/issues/31)
+- 统一了导出 HTML 顶栏和底栏的按钮样式，精简了会话筛选和右下角提示。
 
-[查看完整更新说明](docs/release-1.4.0.md)
+[查看完整更新说明](docs/release-1.4.1.md) · [Mac 源码](https://github.com/mofan6/Moect/tree/881538b70d21b29ca1ce2549594577ff17662b81)
 
 ## 特性
 
@@ -50,7 +50,8 @@
 | 离线阅读 | HTML 对话气泡、头像、图片、GIF、音视频与分享卡片 |
 | 找到某段记录 | 按发送者或正文搜索，按北京时间选择起止时间 |
 | 保留转发和引用 | 引用回复、可展开的合并转发、独立转发记录页 |
-| 整理和分析 | HTML、JSON、JSONL、TXT、CSV、Markdown、Excel 七种格式 |
+| 整理和分析 | HTML、JSON、JSONL、TXT、CSV、Markdown、Excel、SQLite（可导入 Chatlog Web） |
+| 接入 Agent | 通过本地 MCP 查找会话和分页读取消息，[接入指南](docs/mcp.md) |
 | 保存压缩归档 | 可选 ZIP 与 AES-256 加密，选择和密码可记忆 |
 | 管理缓存 | 自选缓存位置、查看占用，设置缓存上限并自动清理过期快照 |
 | 管理导出任务 | 分类查看会话、朋友圈、表情包和收藏任务，多选删除或清空记录 |
@@ -64,6 +65,10 @@
 朋友圈使用本机已缓存内容。先在微信手动浏览目标动态，再回到 Moect 刷新资源快照；软件不会替用户操作微信或自动翻阅朋友圈。语音在本机转换为可直接播放的 WAV，无需在线转码。
 
 ## 快速开始
+
+**Mac 预览版** 适用于 M 系列芯片和 macOS 14 及以上版本，目前只支持本地备份。请先看 [Mac 使用指南](docs/macos.md)。
+
+**Windows 版**
 
 1. 下载 [Moect 一键安装包](https://github.com/mofan6/Moect/releases/latest)，双击后选择安装位置及是否创建桌面快捷方式，再点击“安装”。开始菜单入口会自动创建；缺少 WebView2 时会自动准备运行环境，此时需要联网。
 2. 打开并登录电脑微信，然后启动 Moect，点击“连接微信”。也可以打开已有解密备份，或先体验虚构的演示数据。
@@ -82,6 +87,8 @@
 图片中的账号、会话、消息和山野插画均为虚构演示内容。
 
 ## 开发与构建
+
+以下步骤适用于 Windows。Mac 构建请使用 [1.4.1 的 Mac 源码](https://github.com/mofan6/Moect/tree/881538b70d21b29ca1ce2549594577ff17662b81) 和其中的 `Build-Mac.command`。
 
 代码采用 Python 3.11、pywebview / WebView2、React / TypeScript。安装版已经包含 Python 和前端，无需另装开发环境。
 

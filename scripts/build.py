@@ -75,6 +75,14 @@ subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','--win
     '--workpath','build-support/updater-build','--specpath','build-support',
     '--add-data',str(root/'ui/online-config.json')+';ui','--exclude-module','PySide6','--exclude-module','webview',
     str(root/'updater.py')],cwd=root,env=env,check=True)
-destination=root/'dist/Moect';shutil.copy2(root/'build-support/updater/MoectUpdater.exe',destination/'MoectUpdater.exe')
+# MCP clients need a console executable so Windows can pass stdin and stdout pipes.
+subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','--console','--onefile',
+    '--name','MoectMCP','--icon',str(icon),'--distpath','build-support/mcp',
+    '--workpath','build-support/mcp-build','--specpath','build-support',
+    '--recursive-copy-metadata','mcp','--exclude-module','PySide6','--exclude-module','webview',
+    str(root/'mcp_server.py')],cwd=root,env=env,check=True)
+destination=root/'dist/Moect'
+for name, directory in [('MoectUpdater.exe','updater'),('MoectMCP.exe','mcp')]:
+    shutil.copy2(root/'build-support'/directory/name,destination/name)
 managed=sorted(p.relative_to(destination).as_posix() for p in destination.rglob('*') if p.is_file() and p.name!='program-files.json')
 (destination/'program-files.json').write_text(json.dumps({'version':VERSION,'files':managed},ensure_ascii=False,indent=2),encoding='utf-8')

@@ -284,7 +284,6 @@ function SessionListComponent({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [search, setSearch, batchMode, onToggleBatchMode, page, setPage, hasPrevPage, hasNextPage])
 
-  const hasActiveFilters = search || type !== 'all'
   const renderSessionItem = useCallback((item: SessionItem, index: number, items: SessionItem[]) => {
     const isSelected = selectedItems.has(`${item.type}_${item.id}`)
     const isPreviousSelected =
@@ -449,18 +448,6 @@ function SessionListComponent({
             )}
           </button>
 
-          {/* Clear Filters */}
-          {hasActiveFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 rounded-full text-[13px] leading-none text-muted-foreground hover:text-foreground"
-              onClick={resetFilters}
-            >
-              <X className="w-3.5 h-3.5" />
-              清除
-            </Button>
-          )}
         </div>
       </div>
 

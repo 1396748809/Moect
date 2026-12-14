@@ -20,6 +20,7 @@ from typing import NamedTuple
 from .data import Archive, validate_root
 from .demo import DemoArchive
 from .exporting import FORMATS, export_index, export_session, clean, export_folder_name, safe_name, unused_folder
+from .sqlite_export import arrange_sqlite_media, merge_sqlite_exports
 from .avatars import AvatarStore, image_type, avatar_host, snapshot_avatar
 from .media_codec import is_flac_message
 from .resources import BatchMediaIndex
@@ -773,7 +774,7 @@ class Service:
             storage_epoch = self._storage_epoch
         if not library: raise ValueError('请先连接数据')
         fmt=payload.get('format','html')
-        if fmt not in FORMATS: raise ValueError('不支持此格式')
+        if not isinstance(fmt,str) or fmt not in FORMATS: raise ValueError('不支持此格式')
         selection_key = export_selection_key(library)
         with self.read_archive(library) as archive:
             requested = payload.get('sessions') or []
@@ -939,14 +940,35 @@ class Service:
                                 finished[index] = record
                                 finished_messages += record['count']
                                 if batch:
-                                    children[index].update(status='completed', scanned=totals[index], count=record['count'])
+                                    child_status = 'no_match' if fmt == 'sqlite' and not record['count'] else 'completed'
+                                    children[index].update(status=child_status, scanned=totals[index], count=record['count'])
                             show_progress('正在整理会话…')
                 check()
                 if not finished:
                     raise ValueError('所选会话均未能导出，请重新连接并检查聊天快照。')
-                records = [finished[index] for index in sorted(finished)]
-                export_index(staging, records, demo=job['demo'], theme=options['_theme'], directory=batch,
-                             failures=[failures[index] for index in sorted(failures)])
+                exported_indices = sorted(index for index, record in finished.items()
+                                          if fmt != 'sqlite' or record['count'])
+                records = [finished[index] for index in exported_indices]
+                if fmt == 'sqlite':
+                    if not records:
+                        raise ValueError('没有符合当前筛选条件的消息。')
+                    if finished_messages > 5_000_000:
+                        raise ValueError('超出 Chatlog Web 可导入的消息数量，请缩小导出范围。')
+                    self._update(job, progress=90, detail='正在整理 SQLite 归档…')
+                    if batch:
+                        entry = merge_sqlite_exports(staging, records, check)
+                        for record in finished.values():
+                            check()
+                            shutil.rmtree(Path(record['path']).parent)
+                    else:
+                        entry = Path(records[0]['path'])
+                    if entry.stat().st_size > 2 * 1024**3:
+                        raise ValueError('超出 Chatlog Web 的单库 2 GiB 上限，请缩小导出范围。')
+                    arrange_sqlite_media(staging, check)
+                else:
+                    export_index(staging, records, demo=job['demo'], theme=options['_theme'], directory=batch,
+                                 failures=[failures[index] for index in sorted(failures)])
+                    entry = staging/'index.html'
                 summary = records[0]
                 if batch:
                     stats = Counter()
@@ -954,19 +976,22 @@ class Service:
                         stats.update(record.get('resource_summary', {}))
                     starts = [record['start_time'] for record in records if record.get('start_time') is not None]
                     ends = [record['end_time'] for record in records if record.get('end_time') is not None]
-                    summary = dict(name=title, path=str(staging/'index.html'), format=fmt, count=finished_messages,
+                    summary = dict(name=title, path=str(entry), format=fmt, count=finished_messages,
                                    start_time=min(starts, default=None), end_time=max(ends, default=None),
                                    resource_summary=dict(stats))
+                summary.pop('sqlite_session', None)
                 self._update(job, progress=90, detail='正在整理导出文件…')
                 folder, sizes = self._finish_export_files(job, summary, staging, output, folder_name, packaging,
                                                           password, source_bytes, batch=batch)
                 detail = f'已保存 {len(records):,} 个会话，共 {finished_messages:,} 条消息'
+                if len(finished) > len(records):
+                    detail += f'，{len(finished)-len(records):,} 个会话无匹配消息'
                 if failures:
-                    detail += f'，{len(failures):,} 个会话未导出，详见会话目录'
+                    detail += f'，{len(failures):,} 个会话未导出，详见' + ('会话进度' if fmt=='sqlite' else '会话目录')
                 with self.lock:
                     if selection_key:
                         self.config['last_export_selections'][selection_key] = list(dict.fromkeys(
-                            sessions[index]['username'] for index in sorted(finished)))
+                            sessions[index]['username'] for index in exported_indices))
                     self._update(job, folder=str(folder), files=[summary], count=finished_messages,
                                  session_failed=len(failures), session_exported=len(records),
                                  start_time=summary.get('start_time'), end_time=summary.get('end_time'),
