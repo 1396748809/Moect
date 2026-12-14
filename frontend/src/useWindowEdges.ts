@@ -1,9 +1,10 @@
 import {useEffect} from 'react'
-import {call} from './native'
+import {call,isMac} from './native'
 
 /** The full-client WebView forwards only the user's own edge drags to Windows. */
 export function useWindowEdges(){
   useEffect(()=>{
+    if(isMac)return
     let maximized=false,disposed=false,cursorEdge=''
     const root=document.documentElement
     void call('window_state').then(state=>{maximized=state.maximized;sync()}).catch(()=>{})

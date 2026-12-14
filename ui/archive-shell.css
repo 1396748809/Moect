@@ -27,11 +27,15 @@ a{color:var(--primary)}
 .filters{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:14px}
 .filters label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted-foreground)}
 .filters label.search{flex:1;min-width:min(180px,100%)}
-.filters input,.filters select{color:var(--foreground);max-width:100%}
+.filters :is(input[type="search"],select){
+  color:var(--foreground);max-width:100%;padding-block:0;
+  height:var(--pill-height);border-radius:var(--pill-radius)
+}
 .filters select{max-width:min(100%,14rem)}
 .archive-selection,#selection{margin:10px 0 0}
-.downloads{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.download{text-decoration:none;font-size:12px}
+.downloads{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.download{text-decoration:none}
+.archive-glass-bar :is(button,.download){justify-content:center;white-space:nowrap}
 .archive-note,.resource-summary{font-size:12px;color:var(--muted-foreground);margin:10px 0 0}
 .archive-note p{margin:5px 0 0}
 .archive-entry{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 17px;overflow-wrap:anywhere}
@@ -39,11 +43,7 @@ a{color:var(--primary)}
 .header-clip{min-height:0;overflow:hidden}
 #header-content{padding-top:20px;overflow-wrap:anywhere}
 .header-toggle-row{height:28px;display:flex;justify-content:flex-end;align-items:center}
-#toggle-header{
-  display:grid;place-items:center;width:32px;height:24px;padding:0;border-color:transparent;
-  background:transparent;color:var(--muted-foreground);border-radius:6px
-}
-#toggle-header:hover{background:var(--muted);color:var(--primary)}
+#toggle-header{width:32px;height:24px;padding:0}
 #toggle-header:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 #toggle-header svg{width:17px;height:17px;transition:transform .22s ease}
 header.is-collapsed #header-panel{grid-template-rows:0fr;opacity:0}
@@ -55,12 +55,11 @@ header.is-collapsed #toggle-header svg{transform:rotate(180deg)}
 }
 .pagination-controls{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap}
 #pagination,#page-buttons{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
-#archive-pagination button{margin:0;min-width:32px;height:32px;padding:4px 9px;border-radius:9px;font-size:13px}
+#archive-pagination button{min-width:32px;padding-inline:9px}
 #archive-pagination button:hover:not(:disabled):not([aria-current="page"]){
   background:color-mix(in srgb,var(--primary) 14%,var(--card));border-color:var(--primary);color:var(--primary)
 }
 #archive-pagination button[aria-current="page"]{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
-#archive-pagination button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 #archive-pagination #page{font-size:11px;color:var(--muted-foreground);margin-top:6px}
 #page-jump-error:not(:empty){margin-top:5px;font-size:12px;color:var(--foreground)}
 .page-jump input[aria-invalid="true"]{border-color:var(--primary)}
@@ -73,6 +72,6 @@ header.is-collapsed #toggle-header svg{transform:rotate(180deg)}
   .filters label.search{min-width:min(160px,100%)}
   #archive-pagination{padding:8px}
   #pagination,#page-buttons{gap:3px}
-  #archive-pagination button{min-width:27px;padding:3px 6px;height:30px}
+  #archive-pagination button{min-width:27px;padding-inline:6px;height:30px}
 }
 @media(prefers-reduced-motion:reduce){#header-panel,#toggle-header svg{transition:none}}

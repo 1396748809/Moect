@@ -16,5 +16,5 @@ export default defineConfig({
     },
   }],
   resolve: {alias: {'@': path.resolve(import.meta.dirname)}},
-  build: {outDir: '../ui-qce', emptyOutDir: true, target: 'chrome120'},
+  build: {outDir: '../ui-qce', emptyOutDir: true, target: ['chrome120', 'safari17']},
 })

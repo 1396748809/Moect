@@ -1,4 +1,4 @@
-VERSION = '1.4.0'
+VERSION = '1.4.1'
 # Change only when a redesigned guide needs to be shown again.
 TUTORIAL_REVISION = '1.3.0'
 APP_NAME = 'Moect'
@@ -9,6 +9,7 @@ SOURCE_URLS = {
     'sonora':'https://github.com/mofan6/Sonora',
     'wechat':'https://github.com/LC044/WeChatMsg',
     'wx4':'https://github.com/chenanhan230-del/WeChatMsg-4x',
+    'releases':PROJECT_URL+'/releases',
     'project':PROJECT_URL,'qce':PROJECT_URL,
     'website':'https://mofan6.github.io/moect/',
 }

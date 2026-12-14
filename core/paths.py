@@ -1,6 +1,7 @@
 """Moect storage, with compatibility for an existing pre-rename installation."""
 import os
 import stat
+import sys
 import tempfile
 import uuid
 from pathlib import Path
@@ -30,6 +31,8 @@ def is_link_stat(info):
 
 
 def app_data_root():
+    if sys.platform == 'darwin':
+        return Path.home()/'Library'/'Application Support'/'Moect'
     local=Path(os.environ.get('LOCALAPPDATA',tempfile.gettempdir()))
     current=local/'Moect'
     legacy=local/'WeChatExporter'

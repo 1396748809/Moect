@@ -1,7 +1,8 @@
-"""Remember export choices with Windows DPAPI and create verified ZIP archives."""
+"""Remember export choices with the system key store and create verified ZIP archives."""
 import base64
 import ctypes
 import os
+import sys
 import zipfile
 from pathlib import Path
 from ctypes import wintypes
@@ -9,6 +10,9 @@ from time import localtime
 
 
 def protect_password(value, decrypt=False):
+    if sys.platform == 'darwin':
+        from .macos import keychain_password
+        return keychain_password(value, decrypt)
     if os.name != 'nt':
         raise ValueError('密码记忆需要 Windows 当前用户加密服务。')
     class Blob(ctypes.Structure):
@@ -166,8 +170,12 @@ def folder_sizes(folder, cancel=lambda: None, *, files=None):
         cancel()
         result['bytes'] += size
         parts = path.relative_to(folder).parts
-        if 'resources' in parts:
+        if parts[0] in ('media', 'media-extra') and len(parts) > 2:
+            category = parts[-2]
+        elif 'resources' in parts:
             index = parts.index('resources')
             category = parts[index + 1] if len(parts) > index + 2 else 'other'
-            result['resources'][category] = result['resources'].get(category, 0) + size
+        else:
+            continue
+        result['resources'][category] = result['resources'].get(category, 0) + size
     return result

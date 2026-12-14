@@ -2,6 +2,7 @@
 import heapq
 import itertools
 import sqlite3
+import sys
 from contextlib import ExitStack, closing
 from pathlib import Path
 from wx4.reader import Wx4Data
@@ -29,10 +30,15 @@ def time_bounds(start, end):
 
 
 class Archive:
-    def __init__(self, library, *, cache_root=None, identity_from=None, session_ids=None):
+    def __init__(self, library, *, cache_root=None, identity_from=None, session_ids=None, only_session=None):
         self.session_ids = session_ids
-        self.data = Wx4Data(library['root'], library.get('wxid', ''),
-                            account_dir=library.get('account_dir'), identity_from=identity_from)
+        if library.get('finder_account'):
+            from .finder_backup import FinderData
+            self.data = FinderData(library['root'], library['finder_account'], identity_from, only_session)
+        else:
+            self.data = Wx4Data(library['root'], library.get('wxid', ''),
+                                account_dir=library.get('account_dir') or library.get('media_dir'),
+                                identity_from=identity_from)
         try:
             self.data.cache_root = cache_root or library.get('storage_root')
             for con in self.data._conns.values():
@@ -162,7 +168,8 @@ def validate_root(root):
     try:
         with open(session[0], 'rb') as f:
             if f.read(16) != b'SQLite format 3\x00':
-                raise ValueError('此目录还是加密数据库，请使用“连接微信”导入。')
+                raise ValueError('此目录的数据库已加密，请选择已解密的备份。' if sys.platform == 'darwin'
+                                 else '此目录还是加密数据库，请使用“连接微信”导入。')
         con = sqlite3.connect(session[0].as_uri() + '?mode=ro', uri=True)
         try:
             con.execute('SELECT 1 FROM SessionTable LIMIT 1').fetchone()

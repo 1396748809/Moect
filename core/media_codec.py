@@ -307,7 +307,7 @@ class ImageKeys:
         if not lay:self.reason='invalid_dat_layout';return None
         if raw.startswith(SIG_V1):keys=[V1_KEY]
         matching=[key for key in keys if decrypt_dat_prefix(raw,key) is not None]
-        if raw.startswith(SIG_V2) and not matching:
+        if os.name == 'nt' and raw.startswith(SIG_V2) and not matching:
             signature=lay[0][:16]
             if signature not in self.scanned and len(self.scanned)<3 and self.scan_remaining>0:
                 self.scanned.add(signature)
@@ -470,6 +470,11 @@ class MediaCodec:
                     with tempfile.TemporaryDirectory(prefix='moect-silk-') as temporary:
                         source = Path(temporary)/'voice.silk'
                         decoded = Path(temporary)/'voice.pcm'
+                        # pilk 0.2.4 preloads two packets. With one payload and
+                        # one loss its lookahead isn't initialized before flush.
+                        # Feed one extra loss, then discard that concealed packet.
+                        if packets == 2:
+                            stream = stream[:-2] + b'\0\0\xff\xff'
                         source.write_bytes(stream)
                         decode(str(source),str(decoded),pcm_rate=SILK_SAMPLE_RATE)
                         self.cancel()
@@ -482,11 +487,11 @@ class MediaCodec:
                 if not pcm or len(pcm)%2 or len(pcm)+silence_bytes>MAX_SILK_PCM_BYTES:
                     self.audio_reason='silk_decode_failed'
                     return None
-                if packets==1:
-                    if len(pcm)%4:
+                if packets == 1 or (has_loss and packets == 2):
+                    if len(pcm) % (2 * (packets + 1)):
                         self.audio_reason='silk_decode_failed'
                         return None
-                    pcm=pcm[:len(pcm)//2]
+                    pcm = pcm[:len(pcm) * packets // (packets + 1)]
                 with wave.open(str(destination),'wb') as output:
                     output.setnchannels(1);output.setsampwidth(2);output.setframerate(SILK_SAMPLE_RATE)
                     if silence_bytes:

@@ -115,13 +115,14 @@ class OnlineChannel:
 
     @staticmethod
     def install_mode():
+        if sys.platform == 'darwin':return 'macos'
         if not getattr(sys,'frozen',False):return 'source'
         return 'installer' if any(Path(sys.executable).parent.glob('unins*.exe')) else 'portable'
 
     def status(self,details=False):
         with self.lock:
             notices=self._active_notices();release=(self.feed or {}).get('release')
-            eligible=bool(release and timestamp(self.feed['expires_at'])>time.time() and timestamp(release['published_at'])<=time.time() and version(release['version'])>version(VERSION))
+            eligible=bool(self.install_mode()!='macos' and release and timestamp(self.feed['expires_at'])>time.time() and timestamp(release['published_at'])<=time.time() and version(release['version'])>version(VERSION))
             result={'configured':self.configured,'checking':self.checking,'checked_at':self.checked_at,'error':self.error,
                     'revision':self.revision,'unread_count':sum(not i['read'] for i in notices),'has_update':eligible,
                     'latest_version':release['version'] if release else '', 'download':dict(self.download),'install_mode':self.install_mode()}
@@ -276,6 +277,8 @@ class OnlineChannel:
             raise ValueError('请等待当前任务结束、预览加载完成后再更新。')
 
     def prepare_apply(self):
+        if self.install_mode() == 'macos':
+            raise ValueError('Mac 版暂不支持自动安装更新。')
         with self.service.lock:
             self._require_idle()
         with self.lock:

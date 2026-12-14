@@ -16,23 +16,36 @@ from .version import VERSION
 def run(report):
     result = {'version': VERSION, 'checks': {}}
     try:
-        import clr
-        clr.AddReference('System.Windows.Forms')
-        result['checks']['netfx'] = True
+        if sys.platform == 'darwin':
+            import platform
+            import Security
+            import WebKit
+            result['macos'] = platform.mac_ver()[0]
+            result['checks']['cocoa'] = bool(WebKit.WKWebView and Security.SecItemCopyMatching)
+        else:
+            import clr
+            clr.AddReference('System.Windows.Forms')
+            result['checks']['netfx'] = True
         from .archive_packaging import export_options, update_options, package_folder
         import pyzipper
         import pysilk
+        if sys.platform == 'darwin':
+            import imageio_ffmpeg
+            result['checks']['ffmpeg'] = bool(imageio_ffmpeg.get_ffmpeg_version())
         from .excel_export import write_excel
         from .media_codec import MediaCodec
-        from .windows_version import windows_version
-        result['windows'] = list(windows_version())
+        if sys.platform == 'win32':
+            from .windows_version import windows_version
+            result['windows'] = list(windows_version())
         with tempfile.TemporaryDirectory(prefix='moect-frozen-check-') as temporary:
             root = Path(temporary)
             source = root/'中文归档';source.mkdir()
             (source/'聊天.html').write_text('<p>Synthetic offline record</p>', encoding='utf-8')
-            saved = update_options({}, {'zip': True, 'encrypt': True, 'password': 'Synthetic 密码'})
-            _, password = export_options(json.loads(json.dumps(saved)), {})
-            result['checks']['dpapi'] = password.decode() == 'Synthetic 密码'
+            password = 'Synthetic 密码'.encode()
+            if sys.platform == 'win32':
+                saved = update_options({}, {'zip': True, 'encrypt': True, 'password': password.decode()})
+                _, password = export_options(json.loads(json.dumps(saved)), {})
+                result['checks']['dpapi'] = password.decode() == 'Synthetic 密码'
             package_folder(source, root/'encrypted.zip', password, lambda: None, lambda _: None)
             with pyzipper.AESZipFile(root/'encrypted.zip') as archive:
                 archive.setpassword(password)

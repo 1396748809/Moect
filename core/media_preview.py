@@ -3,6 +3,7 @@ import base64
 import hashlib
 import io
 import json
+import sys
 from pathlib import Path
 from PIL import Image
 
@@ -53,6 +54,8 @@ def preview(archive, library, payload, destination, cancel):
     if message['kind'] not in ('image', 'emoji', 'voice') and not flac:
         raise ValueError('此类消息没有可预览媒体。')
     cache_key=[library['root'],session,shard,local_id,str(message['server_id'])]
+    if library.get('finder_account'):
+        cache_key.append(library['finder_account'])
     game=message.get('extra',{}).get('game_emoji')
     if game:cache_key.extend(('game-result-v1',game['type'],game['value']))
     identity = hashlib.sha256(json.dumps(cache_key).encode()).hexdigest()
@@ -89,7 +92,7 @@ def preview(archive, library, payload, destination, cancel):
         candidates.sort(key=lambda item: item.get('role') != 'main')
         if not candidates:
             notice = enriched.get('resource_notice') or '本机尚无可预览资源，请在微信打开后刷新，或导出查看。'
-            if enriched.get('resource_status') == 'encrypted' and not retry:
+            if sys.platform != 'darwin' and enriched.get('resource_status') == 'encrypted' and not retry:
                 notice = '图片已缓存，但尚无可用解密材料。请保持微信登录并打开一张图片，再点击“重试读取”获取。'
             return {'notice': notice}
         result = candidates[0]

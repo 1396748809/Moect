@@ -15,9 +15,10 @@ from .version import VERSION,APP_NAME
 from .export_options import export_preferences,is_system_message
 from .themes import theme_archive,archive_viewer_template,archive_theme
 from .inline_faces import ArchiveFaces
+from .sqlite_export import ARCHIVE_NAME, write_sqlite_session
 from wx4 import WECHAT_TIME_ZONE
 
-FORMATS = {'html', 'json', 'jsonl', 'txt', 'csv', 'md', 'xlsx'}
+FORMATS = {'html', 'json', 'jsonl', 'txt', 'csv', 'md', 'xlsx', 'sqlite'}
 MARKDOWN_INLINE = re.compile(r'([\\\x60*_{}\[\]<>!#&|~])')
 MARKDOWN_BLOCK = re.compile(r'^([ ]{0,3})([=+-]|[0-9]{1,9}[.)])', re.MULTILINE)
 MARKDOWN_INDENT = re.compile(r'^[ \t]+(?=[^ \t\n])', re.MULTILINE)
@@ -225,11 +226,17 @@ def export_session(archive, session, options, folder, viewer_assets, progress, c
     stem = safe_name(title) + '_' + hashlib.sha256(session['username'].encode()).hexdigest()[:8]
     count = 0
     first_time = last_time = None
-    out = (folder if batch else folder / stem) if fmt=='html' else folder / (stem+'_assets')
+    if fmt == 'sqlite' or (fmt == 'html' and batch):
+        out = folder
+    else:
+        out = folder / (stem if fmt == 'html' else stem+'_assets')
     out.mkdir(exist_ok=True)
     preferences=export_preferences(options)
+    if fmt == 'sqlite':
+        preferences['include_avatars'] = False
     with (closing(ResourceStore(archive.data, session['username'], out, cancel, status, preferences,
-                                remote_media=preferences['allow_remote_media'], batch_media=batch_media))
+                                remote_media=preferences['allow_remote_media'], batch_media=batch_media,
+                                media_folder='media' if fmt=='sqlite' else 'resources'))
           if hasattr(archive, 'data') else nullcontext()) as resources:
         def records():
             nonlocal first_time,last_time
@@ -252,7 +259,10 @@ def export_session(archive, session, options, folder, viewer_assets, progress, c
                     demo=bool(options.get('demo')), filters={k: options[k] for k in ('query','kind','start','end') if k in options})
         # Like QCE's text exporter, source iteration is separate from rendering; each
         # record is released immediately after writing. HTML rotates bounded chunks.
-        if fmt == 'xlsx':
+        if fmt == 'sqlite':
+            path = out/ARCHIVE_NAME
+            count = write_sqlite_session(path, session, records(), readable_text, progress, cancel)
+        elif fmt == 'xlsx':
             from .excel_export import write_excel
             path = folder/(stem + '.xlsx')
             def prepare(message):
@@ -315,9 +325,12 @@ def export_session(archive, session, options, folder, viewer_assets, progress, c
                 if fmt=='json': writer.write('],"count":'+str(count)+'}')
         cancel()
         progress(count)
-        return dict(name=title, count=count, path=str(path), format=fmt,
-                    start_time=first_time,end_time=last_time,
-                    resource_summary=resources.stats if resources else {})
+        result = dict(name=title, count=count, path=str(path), format=fmt,
+                      start_time=first_time,end_time=last_time,
+                      resource_summary=resources.stats if resources else {})
+        if fmt == 'sqlite':
+            result['sqlite_session'] = session['username']
+        return result
 
 
 def export_index(folder, records, demo=False,theme=None, *, directory=False, failures=()):

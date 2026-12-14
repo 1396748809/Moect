@@ -8,6 +8,7 @@ import os
 import re
 import sqlite3
 import ssl
+import sys
 import tempfile
 import threading
 import time
@@ -20,6 +21,7 @@ from functools import cached_property
 from pathlib import Path
 from urllib.parse import urlparse
 from .avatars import AvatarStore,image_type
+from .finder_backup import FinderData
 from .data import message_projection
 from .media_codec import ImageKeys,MediaCodec,media_type,encrypted_media_variants,is_flac_message
 from wx4.reader import reference_text,_xml,normalize_local_type
@@ -126,7 +128,7 @@ class BatchMediaIndex:
 
 
 class ResourceStore:
-    def __init__(self,data,session,destination,cancel=lambda:None,status=None,options=None,preview=False, *, remote_media=True, batch_media=None, report=True):
+    def __init__(self,data,session,destination,cancel=lambda:None,status=None,options=None,preview=False, *, remote_media=True, batch_media=None, report=True, media_folder='resources'):
         self.data=data;self.session=session;self.out=Path(destination);self.cancel=cancel
         self.preview=preview;self.retry=False;self.sticker_decoder=None
         self.preview_flac = False
@@ -135,6 +137,7 @@ class ResourceStore:
         self.skipped=set(self.preferences['skip_resource_types'])
         self.avatars=AvatarStore.for_archive(data)
         self.batch_media = batch_media
+        self.media_folder = media_folder
         self.file_tables = ['main.files']
         self.dat_samples = None
         with ExitStack() as handles:
@@ -310,9 +313,18 @@ class ResourceStore:
         return found
 
     def _copy(self,source,category,blob=None,extension=None,status='available',role='main',identity_source=None):
-        self.cancel();identity=hashlib.sha256(str(identity_source or source).encode()).hexdigest()[:24]
+        self.cancel()
+        identity_source = str(identity_source or source)
         ext=extension or Path(source).suffix
-        dest=self.out/'resources'/category/(identity+ext)
+        if self.media_folder == 'media':
+            media_extension = ext.casefold()
+            identity = hashlib.sha256('\0'.join((self.session, category, identity_source, media_extension)).encode()).hexdigest()[:32]
+            if media_extension in ('.db', '.db-wal', '.db-shm'):
+                media_extension = '.bin'
+        else:
+            identity = hashlib.sha256(identity_source.encode()).hexdigest()[:24]
+            media_extension = ext
+        dest=self.out/self.media_folder/category/(identity+media_extension)
         dest.parent.mkdir(parents=True,exist_ok=True)
         if not dest.exists():
             if blob is not None:dest.write_bytes(blob)
@@ -564,10 +576,12 @@ class ResourceStore:
                     break
         audio_diagnostics={}
         if kind=='voice' and not skip:
-            candidates=self.data.voice_blobs(self.session,msg.get('server_id'))
+            candidates = (self.data.voice_files(msg) if isinstance(self.data, FinderData)
+                          else self.data.voice_blobs(self.session, msg.get('server_id')))
             blob=next(candidates,None)
             if blob:
-                identity='voice_'+str(msg['server_id'])+'.silk'
+                voice_id = msg.get('server_id') or f"{msg.get('shard')}_{msg.get('local_id')}"
+                identity='voice_'+str(voice_id)+'.silk'
                 converted=None;checked=0
                 for checked,candidate in enumerate(chain((blob,),candidates),1):
                     self.cancel()
@@ -584,8 +598,11 @@ class ResourceStore:
         oversized_preview = False
         unavailable = False
         if kind in ('image','emoji','video','file') and not skip and not any(r['role']=='main' for r in resources):
-            candidates=self._candidates(msg)
-            for source in candidates:
+            if isinstance(self.data, FinderData):
+                candidates = self.data.media(msg)
+            else:
+                candidates = ((path, None) for path in self._candidates(msg))
+            for source, suffix in candidates:
                 self.cancel()
                 try:
                     if kind in ('image','emoji'):
@@ -594,7 +611,7 @@ class ResourceStore:
                         decoded=self.keys.decode(raw,source,self._dat_paths(),(msg.get('_media') or {}).get('keys') or [])
                         image=self.keys.rendered or (self.codec.image(decoded) if decoded else None)
                         if image:
-                            thumb=thumbnail_candidate(source,msg.get('_media') or {})
+                            thumb=suffix == '.pic_thum' or thumbnail_candidate(source,msg.get('_media') or {})
                             resource=self._copy(source,'image',image,'.'+image_type(image)[0],role='thumbnail' if thumb else 'main')
                             resource['quality']='thumbnail' if thumb else 'original'
                             resources.append(resource)
@@ -622,7 +639,7 @@ class ResourceStore:
                                 flac = read_cached(stream.read, 4) == b'fLaC'
                         if self.preview_flac and not flac:
                             continue
-                        resource=self._copy(source,'file',extension='.flac' if flac else None)
+                        resource=self._copy(source,'file',extension='.flac' if flac else suffix)
                         resource['size']=size
                         resource['name']=msg.get('extra',{}).get('filename') or resource['name']
                         if flac:
@@ -672,7 +689,10 @@ class ResourceStore:
                     'silk_decoder_unavailable':'SILK 语音解码组件未能加载，已保留原始文件。',
                     'silk_decode_failed':'SILK 语音解码未成功，已保留原始文件。',
                 }.get(reason,'语音数据未能转换为可播放格式，已保留原始文件。')
-            if status=='encrypted':
+            if sys.platform == 'darwin' and status in ('missing', 'encrypted'):
+                msg['resource_notice'] = ('备份中未找到可读的原文件，已保留消息。' if status == 'missing'
+                                          else '备份中的附件仍处于加密状态，已保留原件。')
+            elif status=='encrypted':
                 reason=image_diagnostics.get('reason')
                 if reason=='aes_key_unavailable':msg['resource_notice']='尚未找到通过完整 AES 校验的图片密钥，已保留加密原文件。保持微信登录并打开原图后重新导出；若微信以管理员运行，请以同等权限打开本软件。'
                 elif reason=='xor_unresolved':msg['resource_notice']='AES 图片头已通过校验，但 XOR 尾段未能恢复为完整图像，已保留加密原文件。请在微信打开原图后重新导出。'

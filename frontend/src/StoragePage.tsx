@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { call } from "./native";
+import { call, isMac } from "./native";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, useDialogTriggerShape } from "@/components/ui/dialog";
 import { formatBytes } from "./formatBytes";
@@ -192,7 +192,7 @@ export function StoragePage({
           <div className="space-y-2">
             <DialogTitle>恢复默认缓存位置</DialogTitle>
             <DialogDescription className="text-sm leading-relaxed">
-              将在本机默认位置重新生成缓存。完成后请重新连接微信，或重新打开本地备份。
+              将在本机默认位置重新生成缓存。完成后请{!isMac&&'重新连接微信，或'}重新打开本地备份。
             </DialogDescription>
           </div>
           <div className="mt-6 flex flex-wrap justify-end gap-2">

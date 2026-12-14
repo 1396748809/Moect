@@ -20,6 +20,7 @@ from typing import NamedTuple
 from .data import Archive, validate_root
 from .demo import DemoArchive
 from .exporting import FORMATS, export_index, export_session, clean, export_folder_name, safe_name, unused_folder
+from .sqlite_export import arrange_sqlite_media, merge_sqlite_exports
 from .avatars import AvatarStore, image_type, avatar_host, snapshot_avatar
 from .media_codec import is_flac_message
 from .resources import BatchMediaIndex
@@ -62,6 +63,8 @@ def export_selection_key(library):
         return None
     scope = 'account' if account else 'archive'
     normalized = os.path.normcase(os.path.abspath(path))
+    if library.get('finder_account'):
+        normalized += '\0' + library['finder_account']
     return hashlib.sha256(f'{scope}\0{normalized}'.encode('utf-8')).hexdigest()
 
 
@@ -213,7 +216,7 @@ class Service:
             tracked = {t['id'] for t in self.config['tasks']}
             self.events = {key: event for key, event in self.events.items() if key in tracked}
 
-    def archive(self, library=None, *, identity_from=None):
+    def archive(self, library=None, *, identity_from=None, only_session=None):
         with self.lock:
             lib = library or self.library
             snapshot = self._session_snapshot
@@ -225,7 +228,7 @@ class Service:
         if lib.get('demo'):
             return DemoArchive()
         ids = snapshot.ids if snapshot and snapshot.root == lib['root'] else None
-        return Archive(lib, cache_root=cache_root, identity_from=identity_from, session_ids=ids)
+        return Archive(lib, cache_root=cache_root, identity_from=identity_from, session_ids=ids, only_session=only_session)
 
     @contextmanager
     def cache_access(self):
@@ -242,9 +245,9 @@ class Service:
                 self._cache_readers -= 1
 
     @contextmanager
-    def read_archive(self, library=None):
+    def read_archive(self, library=None, *, only_session=None):
         with self.cache_access():
-            archive = self.archive(library)
+            archive = self.archive(library, only_session=only_session)
             try:
                 yield archive
             finally:
@@ -295,9 +298,9 @@ class Service:
                     'moments_timeline_help_hidden':self.config['moments_timeline_help_hidden'],
                     'favorites_help_hidden':self.config['favorites_help_hidden'],
                     'library':dict(name=lib.get('profile',{}).get('name') or lib['name'],
-                                   profile=lib.get('profile',{}),demo=lib.get('demo', False),
+                                   profile=lib.get('profile',{}),demo=lib.get('demo', False),finder=bool(lib.get('finder_account')),
                                    live=bool(lib.get('account_dir')),assets_revision=lib.get('assets_revision',''),
-                                   data_revision=hashlib.sha256((lib.get('root','')+lib.get('assets_revision','')+lib.get('media_revision','')).encode()).hexdigest()[:16],
+                                   data_revision=hashlib.sha256((lib.get('root','')+lib.get('finder_account','')+lib.get('assets_revision','')+lib.get('media_revision','')).encode()).hexdigest()[:16],
                                    imported_at=lib.get('imported_at','')) if lib else None,
                     'tasks': [self.public_task(t) for t in reversed(self.config['tasks'])]}
 
@@ -505,10 +508,14 @@ class Service:
             self._startup_reconnect_result=self.connect(account_id)
             return self._startup_reconnect_result
 
-    def import_archive(self, path):
+    def import_archive(self, path, *, media_dir=None, wxid='', finder_account=None):
         with self.cache_access():
-            root = validate_root(path)
-            lib = dict(name=Path(root).name or '本地归档', root=root, wxid='', imported_at=datetime.now().strftime('%Y-%m-%d %H:%M'))
+            root = str(Path(path).resolve()) if finder_account else validate_root(path)
+            lib = dict(name=Path(root).name or '本地归档', root=root, wxid=wxid, imported_at=datetime.now().strftime('%Y-%m-%d %H:%M'))
+            if finder_account:
+                lib['finder_account'] = finder_account
+            if media_dir:
+                lib['media_dir'] = media_dir
             archive = self.archive(lib)
             try:
                 if not archive.sessions():
@@ -661,8 +668,8 @@ class Service:
             return rows
 
     def messages(self, payload):
-        with self.read_archive() as archive:
-            session = payload.get('session', '')
+        session = payload.get('session', '')
+        with self.read_archive(only_session=session) as archive:
             if not archive.has_session(session):
                 raise ValueError('会话不存在')
             before=payload.get('before')
@@ -678,7 +685,7 @@ class Service:
         options={'query':str(flt.get('query',''))[:200],'kind':'all'}
         if flt.get('startTime'):options['start']=int(flt['startTime'])//1000
         if flt.get('endTime'):options['end']=int(flt['endTime'])//1000
-        with self.read_archive() as archive:
+        with self.read_archive(only_session=session) as archive:
             if not archive.has_session(session):raise ValueError('会话不存在')
             if isinstance(archive,DemoArchive):
                 rows=list(archive.messages(session,options,descending=True));total=len(rows)
@@ -722,7 +729,7 @@ class Service:
             with self.lock:
                 if epoch != self._library_epoch or self._closed:
                     raise Cancelled()
-        with self.read_archive(library) as archive:
+        with self.read_archive(library, only_session=payload.get('session')) as archive:
             if payload.get('kind') == 'moment_image':
                 from .account_exporting import local_moment_image
                 result = local_moment_image(archive, library, payload, check)
@@ -773,7 +780,7 @@ class Service:
             storage_epoch = self._storage_epoch
         if not library: raise ValueError('请先连接数据')
         fmt=payload.get('format','html')
-        if fmt not in FORMATS: raise ValueError('不支持此格式')
+        if not isinstance(fmt,str) or fmt not in FORMATS: raise ValueError('不支持此格式')
         selection_key = export_selection_key(library)
         with self.read_archive(library) as archive:
             requested = payload.get('sessions') or []
@@ -798,6 +805,7 @@ class Service:
             if storage_epoch != self._storage_epoch:
                 raise ValueError('缓存位置已更改，请重新提交导出。')
             output=Path(self.config['export_dir']).resolve()
+            storage.check_backup_destination(output, library)
             previous_packaging = self.config.get('archive_options')
             job = self._new_job('export', title, persist=False)
             job.update(format=fmt, start_time=options.get('start'), end_time=options.get('end'),
@@ -870,7 +878,7 @@ class Service:
                 try:
                     if batch:
                         self._update(children[index], status='running')
-                    with closing(self.archive(library, identity_from=batch_identities)) as archive:
+                    with closing(self.archive(library, identity_from=batch_identities, only_session=session['username'])) as archive:
                         check()
                         if not batch:
                             self._update(job, progress=2, detail='正在统计待扫描的消息…')
@@ -939,14 +947,35 @@ class Service:
                                 finished[index] = record
                                 finished_messages += record['count']
                                 if batch:
-                                    children[index].update(status='completed', scanned=totals[index], count=record['count'])
+                                    child_status = 'no_match' if fmt == 'sqlite' and not record['count'] else 'completed'
+                                    children[index].update(status=child_status, scanned=totals[index], count=record['count'])
                             show_progress('正在整理会话…')
                 check()
                 if not finished:
                     raise ValueError('所选会话均未能导出，请重新连接并检查聊天快照。')
-                records = [finished[index] for index in sorted(finished)]
-                export_index(staging, records, demo=job['demo'], theme=options['_theme'], directory=batch,
-                             failures=[failures[index] for index in sorted(failures)])
+                exported_indices = sorted(index for index, record in finished.items()
+                                          if fmt != 'sqlite' or record['count'])
+                records = [finished[index] for index in exported_indices]
+                if fmt == 'sqlite':
+                    if not records:
+                        raise ValueError('没有符合当前筛选条件的消息。')
+                    if finished_messages > 5_000_000:
+                        raise ValueError('超出 Chatlog Web 可导入的消息数量，请缩小导出范围。')
+                    self._update(job, progress=90, detail='正在整理 SQLite 归档…')
+                    if batch:
+                        entry = merge_sqlite_exports(staging, records, check)
+                        for record in finished.values():
+                            check()
+                            shutil.rmtree(Path(record['path']).parent)
+                    else:
+                        entry = Path(records[0]['path'])
+                    if entry.stat().st_size > 2 * 1024**3:
+                        raise ValueError('超出 Chatlog Web 的单库 2 GiB 上限，请缩小导出范围。')
+                    arrange_sqlite_media(staging, check)
+                else:
+                    export_index(staging, records, demo=job['demo'], theme=options['_theme'], directory=batch,
+                                 failures=[failures[index] for index in sorted(failures)])
+                    entry = staging/'index.html'
                 summary = records[0]
                 if batch:
                     stats = Counter()
@@ -954,19 +983,22 @@ class Service:
                         stats.update(record.get('resource_summary', {}))
                     starts = [record['start_time'] for record in records if record.get('start_time') is not None]
                     ends = [record['end_time'] for record in records if record.get('end_time') is not None]
-                    summary = dict(name=title, path=str(staging/'index.html'), format=fmt, count=finished_messages,
+                    summary = dict(name=title, path=str(entry), format=fmt, count=finished_messages,
                                    start_time=min(starts, default=None), end_time=max(ends, default=None),
                                    resource_summary=dict(stats))
+                summary.pop('sqlite_session', None)
                 self._update(job, progress=90, detail='正在整理导出文件…')
                 folder, sizes = self._finish_export_files(job, summary, staging, output, folder_name, packaging,
                                                           password, source_bytes, batch=batch)
                 detail = f'已保存 {len(records):,} 个会话，共 {finished_messages:,} 条消息'
+                if len(finished) > len(records):
+                    detail += f'，{len(finished)-len(records):,} 个会话无匹配消息'
                 if failures:
-                    detail += f'，{len(failures):,} 个会话未导出，详见会话目录'
+                    detail += f'，{len(failures):,} 个会话未导出，详见' + ('会话进度' if fmt=='sqlite' else '会话目录')
                 with self.lock:
                     if selection_key:
                         self.config['last_export_selections'][selection_key] = list(dict.fromkeys(
-                            sessions[index]['username'] for index in sorted(finished)))
+                            sessions[index]['username'] for index in exported_indices))
                     self._update(job, folder=str(folder), files=[summary], count=finished_messages,
                                  session_failed=len(failures), session_exported=len(records),
                                  start_time=summary.get('start_time'), end_time=summary.get('end_time'),
@@ -989,6 +1021,8 @@ class Service:
             with self.lock:
                 active_library=self.library
                 library=dict(active_library or {})
+            if library.get('finder_account'):
+                return {'available':False,'notice':'iPhone 备份支持会话导出。请打开带有对应资源库的 4.x 备份。'}
             if not library or library.get('demo'):
                 return {'available':False,'notice':'请先连接微信账号；演示模式不包含真实的表情包和朋友圈。'}
             kind=payload.get('kind')
@@ -1179,6 +1213,8 @@ class Service:
         with self.lock:
             library=dict(self.library or {})
             storage_epoch = self._storage_epoch
+        if library.get('finder_account'):
+            raise ValueError('iPhone 备份当前支持会话导出。')
         if not library or library.get('demo'):raise ValueError('请先连接真实微信账号。')
         options={key:value for key,value in payload.items() if not key.startswith('archive')};options['_theme']=self.export_theme()
         packaging,password=export_options(self.config.get('archive_options'),payload)
@@ -1194,6 +1230,7 @@ class Service:
             if storage_epoch != self._storage_epoch:
                 raise ValueError('缓存位置已更改，请重新提交导出。')
             output=Path(self.config['export_dir']).resolve()
+            storage.check_backup_destination(output, library)
             previous=self.config.get('archive_options')
             self.config['archive_options']=packaging
             try:job=self._new_job('export',title)
@@ -1401,6 +1438,7 @@ class Service:
                      *(Path(value) for value in self.config['storage_history'] if Path(value).is_absolute())]
             if any(path.is_relative_to(root/name) for root in roots for name in storage.MANAGED):
                 raise ValueError('请选择缓存目录之外的文件夹来保存导出文件。')
+            storage.check_backup_destination(path, self.library)
             previous = self.config['export_dir']
             self.config['export_dir'] = str(path)
             try:

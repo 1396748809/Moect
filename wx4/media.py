@@ -27,7 +27,6 @@ V1_KEY = hashlib.md5(b"0").hexdigest()[:16].encode()
 IMG_EXT = ((b"\xff\xd8\xff", ".jpg"), (b"\x89PNG", ".png"), (b"GIF8", ".gif"),
            (b"RIFF", ".webp"), (b"BM", ".bmp"), (b"wxgf", ".wxgf"))
 
-kernel32 = ctypes.windll.kernel32
 PROCESS_QUERY_INFORMATION = 0x0400
 PROCESS_VM_READ = 0x0010
 MEM_COMMIT = 0x1000

@@ -65,6 +65,7 @@ def write_report(service, directory, job_id=None):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory/('Moect-diagnostics-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f') + '.json')
-    payload = {'application': 'Moect', 'version': VERSION, 'windows': platform.version(), 'tasks': entries}
+    system = {'macos': platform.mac_ver()[0]} if platform.system() == 'Darwin' else {'windows': platform.version()}
+    payload = {'application': 'Moect', 'version': VERSION, **system, 'tasks': entries}
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
     return {'path': str(path), 'count': len(entries)}

@@ -11,7 +11,7 @@ import {ArchiveOptions,useArchivePreferences} from './ArchiveOptions'
 import {AssetTutorial,useAssetTutorial} from './AssetTutorial'
 import {DismissibleHelp} from './DismissibleHelp'
 import {WeChatText} from './WeChatText'
-import {call} from './native'
+import {call,isMac,sourceLabel} from './native'
 
 type Props={library:any;busy:boolean;helpHidden:boolean;onHideHelp:()=>Promise<void>;onConnect:()=>void;onExportQueued:()=>void;onRefreshQueued:()=>void;onRecoverImages:()=>void;onOverlayChange:(open:boolean)=>void}
 const field='h-9 rounded-full bg-muted/60 px-3 text-[13px] border border-border outline-none min-w-0'
@@ -28,7 +28,7 @@ function FavoriteBlocks({blocks}:{blocks:any[]}){
 }
 
 export function FavoritesPage({library,busy,helpHidden,onHideHelp,onConnect,onExportQueued,onRefreshQueued,onRecoverImages,onOverlayChange}:Props){
-  const tutorial=useAssetTutorial('favorites')
+  const tutorial=useAssetTutorial('favorites',!isMac)
   const packaging=useArchivePreferences(true)
   const [data,setData]=useState<any>(null),[loading,setLoading]=useState(false),[error,setError]=useState('')
   const [query,setQuery]=useState(''),[favoriteType,setType]=useState('all'),[start,setStart]=useState(''),[end,setEnd]=useState(''),[offset,setOffset]=useState(0)
@@ -46,7 +46,7 @@ export function FavoritesPage({library,busy,helpHidden,onHideHelp,onConnect,onEx
     void call('favorite_preview',{id:previewId}).then(item=>{if(!stopped)setPreview(item)}).catch(e=>{if(!stopped)setPreviewError(e.message)})
     return()=>{stopped=true}
   },[previewId,library?.data_revision])
-  const connected=library&&!library.demo
+  const connected=library&&!library.demo&&!library.finder
   useEffect(()=>{setAll(true);setChosen(new Set());setOffset(0)},[query,favoriteType,start,end,library?.name,library?.data_revision])
   useEffect(()=>{
     let stopped=false;setLoading(true);setError('');setPreviewId('')
@@ -82,9 +82,9 @@ export function FavoritesPage({library,busy,helpHidden,onHideHelp,onConnect,onEx
   return <><AssetTutorial kind="favorites" open={tutorial.open} onClose={tutorial.close}/>
     <div className="page-shell asset-page space-y-6">
       <header className="asset-heading flex items-start justify-between gap-4"><h2 className="text-lg flex items-center gap-2"><Bookmark className="w-5 h-5 text-primary"/>收藏</h2>
-        <div className="flex flex-wrap items-center justify-end gap-2"><Button size="sm" variant="ghost" className="rounded-full" onClick={tutorial.show}><BookOpen className="w-3.5 h-3.5 mr-1.5"/>新手教程</Button><Button size="sm" variant="outline" className="rounded-full" onClick={onRecoverImages} disabled={!library?.live||busy||submitting}><KeyRound className="w-3.5 h-3.5 mr-1.5"/>恢复图片读取</Button><Button id="favorites-refresh-resources" size="sm" variant="outline" className="rounded-full" onClick={refresh} disabled={!library?.live||busy||submitting}><RefreshCw className="w-3.5 h-3.5 mr-1.5"/>刷新资源快照</Button></div>
+      {!isMac&&<div className="flex flex-wrap items-center justify-end gap-2"><Button size="sm" variant="ghost" className="rounded-full" onClick={tutorial.show}><BookOpen className="w-3.5 h-3.5 mr-1.5"/>新手教程</Button><Button size="sm" variant="outline" className="rounded-full" onClick={onRecoverImages} disabled={!library?.live||busy||submitting}><KeyRound className="w-3.5 h-3.5 mr-1.5"/>恢复图片读取</Button><Button id="favorites-refresh-resources" size="sm" variant="outline" className="rounded-full" onClick={refresh} disabled={!library?.live||busy||submitting}><RefreshCw className="w-3.5 h-3.5 mr-1.5"/>刷新资源快照</Button></div>}
       </header>
-      {!connected?<div className="rounded-xl bg-primary/5 p-5 space-y-3"><p className="text-sm">请先连接微信账号，读取本机收藏。</p><Button className="rounded-full" onClick={onConnect}>连接微信</Button></div>:<>
+      {!connected?<div className="rounded-xl bg-primary/5 p-5 space-y-3"><p className="text-sm">{isMac?'请打开含收藏数据库的电脑微信 4.x 备份。':'请先连接微信账号，读取本机收藏。'}</p><Button className="rounded-full" onClick={onConnect}>{sourceLabel}</Button></div>:<>
         <section className="rounded-2xl border border-border p-5 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2"><Search className="w-4 h-4 text-muted-foreground"/><input aria-label="搜索收藏" className={field+' w-56 max-w-full'} placeholder="搜索收藏内容" value={query} onChange={e=>setQuery(e.target.value)}/></label>
@@ -96,9 +96,9 @@ export function FavoritesPage({library,busy,helpHidden,onHideHelp,onConnect,onEx
             <DateRangePicker startTime={start} endTime={end} onChange={(s,e)=>{setStart(s);setEnd(e)}}/>
           </div>
           {data?.available===false
-            ? <p className="text-xs leading-relaxed text-muted-foreground">{data.notice}</p>
+            ? <p className="text-xs leading-relaxed text-muted-foreground">{isMac?'当前备份中没有可读取的收藏数据库。':data.notice}</p>
             : !helpHidden&&<DismissibleHelp dismissLabel="不再显示收藏说明" onDismiss={onHideHelp}>
-                {data?.notice||'在电脑微信打开需要的收藏，再回到这里刷新。'}
+                {isMac?'可导出备份中的收藏和附件，公众号正文需要联网。':data?.notice||'在电脑微信打开需要的收藏，再回到这里刷新。'}
               </DismissibleHelp>}
           <div className="flex flex-wrap items-center gap-3">
             <Button className="rounded-full" onClick={exportSelected} disabled={busy||submitting||loading||!selected||!data?.available||!packaging.loaded}><Download className="w-4 h-4 mr-2"/>导出所选收藏</Button>
@@ -124,7 +124,7 @@ export function FavoritesPage({library,busy,helpHidden,onHideHelp,onConnect,onEx
           {item.text&&item.text!==item.title&&<p className="text-[13px] text-muted-foreground whitespace-pre-wrap break-words line-clamp-3"><WeChatText text={item.text}/></p>}
           <div className="mt-auto flex items-center justify-between gap-3"><span className="truncate text-xs text-muted-foreground">{item.source}</span><Button size="sm" variant="ghost" className="rounded-full shrink-0" onClick={event=>{recordPreviewTriggerShape(event);setPreview(null);setPreviewError('');setPreviewId(item.id)}}>预览内容</Button></div>
         </article>)}</div>
-        {!loading&&data?.available&&!data?.count&&<p className="py-10 text-center text-sm text-muted-foreground">这个范围没有本地收藏。可先在微信打开收藏，再刷新资源快照。</p>}
+        {!loading&&data?.available&&!data?.count&&<p className="py-10 text-center text-sm text-muted-foreground">这个范围没有本地收藏。{!isMac&&'可先在微信打开收藏，再刷新资源快照。'}</p>}
         {data?.count>80&&<div className="flex items-center justify-center gap-4 text-xs text-muted-foreground"><Button size="sm" variant="ghost" disabled={!offset||loading} onClick={()=>setOffset(Math.max(0,offset-80))}>上一页</Button><span>{Math.floor(offset/80)+1} / {Math.ceil(data.count/80)}</span><Button size="sm" variant="ghost" disabled={offset+80>=data.count||loading} onClick={()=>setOffset(offset+80)}>下一页</Button></div>}
       </>}
     </div>

@@ -8,7 +8,7 @@ import {Dialog,DialogContent,DialogTitle,useDialogTriggerShape} from '@/componen
 import {Button} from '@/components/ui/button'
 import {Progress} from '@/components/ui/progress'
 import {toast} from '@/components/ui/toast'
-import {call} from './native'
+import {call,isMac} from './native'
 import './online.css'
 
 function OnlineImage({src,alt}:{src?:string;alt?:string}){
@@ -75,7 +75,8 @@ export function OnlineCenter({summary,blocked,sidebar}:{summary:any;blocked:bool
   const downloadUpdate=async()=>{try{await call('update_download');await load()}catch(error){toast.error('暂时无法更新',{description:(error as Error).message})}}
   const apply=async()=>{setSaving(true);try{await call('update_apply')}catch(error){toast.error('暂时无法安装更新',{description:(error as Error).message});setSaving(false)}}
   const hasUpdate=data?.has_update??summary?.has_update
-  const controls=<div className="online-shortcuts"><button type="button" className={'online-update-shortcut '+(hasUpdate?'available':'')} title={hasUpdate?'发现新版本，点击更新':'检查更新'} aria-label={hasUpdate?'发现新版本，点击更新':'检查更新'} onClick={event=>show('update',event)}><Download size={16}/>{hasUpdate&&<i className="online-update-dot" aria-hidden="true"/>}</button><button type="button" className="online-notice-shortcut" title={unread?`${unread} 条未读公告`:'公告'} aria-label="公告" onClick={event=>show('notices',event)}><Megaphone size={16}/>{unread>0&&<i/>}</button></div>
+  const updateLabel=isMac?'查看 GitHub 版本':hasUpdate?'发现新版本，点击更新':'检查更新'
+  const controls=<div className="online-shortcuts"><button type="button" className={'online-update-shortcut '+(hasUpdate?'available':'')} title={updateLabel} aria-label={updateLabel} onClick={event=>isMac?void call('source',{name:'releases'}):show('update',event)}><Download size={16}/>{hasUpdate&&<i className="online-update-dot" aria-hidden="true"/>}</button><button type="button" className="online-notice-shortcut" title={unread?`${unread} 条未读公告`:'公告'} aria-label="公告" onClick={event=>show('notices',event)}><Megaphone size={16}/>{unread>0&&<i/>}</button></div>
   // Keep the chosen content during Radix's closing animation. A closed notice
   // must not turn into update details just because mode has become null.
   return <>{host&&createPortal(controls,host)}<Dialog open={mode!==null} onOpenChange={open=>{if(!open)dismiss()}}><DialogContent frosted triggerShape={triggerShape??automaticNoticeShape} className={panel==='notices'?'online-dialog notice-dialog':'online-dialog update-dialog'} aria-describedby="online-description">

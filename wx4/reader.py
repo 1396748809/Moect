@@ -245,6 +245,13 @@ def reference_text(value, depth=0):
     value=bytes(value)
     text=value.decode('utf-8','ignore')
     if depth>=5 or len(value)>4*1024*1024:return text
+    for _, child in packed_fields(value):
+        text+='\n'+(child.hex() if len(child)==16 else reference_text(child,depth+1))
+    return text
+
+
+def packed_fields(value):
+    """Yield the length-delimited fields of one protobuf message."""
     def varint(pos):
         number=0
         for shift in range(0,70,7):
@@ -265,10 +272,9 @@ def reference_text(value, depth=0):
                 length,pos=varint(pos)
                 if pos+length>len(value):break
                 child=value[pos:pos+length];pos+=length
-                text+='\n'+(child.hex() if length==16 else reference_text(child,depth+1))
+                yield tag >> 3, child
             else:break
     except ValueError:pass
-    return text
 
 
 def _display_name(row) -> str:
@@ -797,6 +803,13 @@ class Wx4Data:
         title = root.findtext('title', '')
         desc = root.findtext('des', '')
         url = root.findtext('url', '')
+        # WeChat 4.x also stores pats as appmsg 62. Some versions only save a title.
+        if sub_i == 62:
+            pat = root.find('pat')
+            if pat is not None or ('拍了拍' in title and not url.strip() and root.find('finderFeed') is None):
+                text = title.strip() or self._system_text(pat, content, self.name_of)
+                out.update(kind='system', text=text)
+                return out
         if sub_i == 1:
             out.update(kind='text', text=title or desc or content, extra={})
             return out

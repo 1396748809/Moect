@@ -4,9 +4,20 @@ import {AnimatePresence,motion,useReducedMotion} from 'framer-motion'
 import {ArrowLeft,ArrowRight,Check,CheckCircle2,Download,FileText,FolderOpen,Images,Info,MessageCircle,RefreshCw} from 'lucide-react'
 import {WindowControls,WindowDragRegion} from '@/components/ui/window-controls'
 import {BrowseIllustration,RefreshIllustration,ResourceButtonGuide} from './AssetTutorial'
+import {isMac} from './native'
 import './app-tutorial.css'
 
-const pages=[
+const pages=isMac?[
+  {label:'01 / 打开备份',title:<>准备好本地备份<br/><em>点“打开备份”</em></>,
+    copy:'用访达找到一份未加密的 iPhone 备份，选中含 Manifest.db 的文件夹。也可以打开已经解密的电脑微信 4.x 备份。',
+    note:'如果只是想先看看导出效果，可以在概览页点“体验演示”。'},
+  {label:'02 / 导出会话',title:<>选中好友或群聊<br/><em>预览后再导出</em></>,
+    copy:'在“会话”里点击预览。选好时间和导出格式，再点“开始批量导出”。一次可以选多个会话。',
+    note:'图片、语音和视频取自备份。表情包、朋友圈和收藏页面需要 4.x 备份中有对应的资源库。'},
+  {label:'03 / 查看文件',title:<>打开“任务”<br/><em>在访达里查看</em></>,
+    copy:'导出完成后点“打开文件位置”。HTML 归档里的 index.html 可以直接用浏览器打开。',
+    note:'移动 HTML 归档时，请带上整个文件夹，里面还放着图片、视频和语音。'},
+]:[
   {label:'01 / 连接微信',title:<>先登录电脑微信<br/><em>再点“连接微信”</em></>,
     copy:'登录你要导出的微信账号。回到 Moect，点右上角“连接微信”，等整理完成。',
     note:'Moect 读取这台电脑上的记录。微信里刚加载了新内容，需要在 Moect 更新后才能看到。'},
@@ -29,6 +40,11 @@ function MockFrame({title,children}:{title:string;children:ReactNode}){
 }
 
 function Scene({page}:{page:number}){
+  if(isMac&&page===0)return <MockFrame title="Moect · 打开备份">
+    <div className="onboarding-folder-title"><FolderOpen/>选择一份备份</div>
+    <div className="onboarding-file primary"><FolderOpen/><div><b>iPhone 本地备份</b><span>含 Manifest.db</span></div></div>
+    <div className="onboarding-file"><FolderOpen/><div><b>电脑微信 4.x 备份</b><span>含 session、message 等目录</span></div></div>
+  </MockFrame>
   if(page===0)return <div className="onboarding-connection">
     <section><span className="onboarding-app-icon wechat"><MessageCircle/></span><h3>电脑微信</h3><p>先登录目标账号</p><span className="onboarding-status"><CheckCircle2/>已登录</span></section>
     <ArrowRight className="onboarding-flow"/>
@@ -42,7 +58,7 @@ function Scene({page}:{page:number}){
     <div className="onboarding-export-options"><span><Check/>图片 / 动画表情</span><span className="unchecked"><i/>快速导出：关闭</span></div>
     <div className="onboarding-export-action"><span>常用格式：HTML</span><span className="onboarding-mock-button"><Download/>导出</span></div>
   </MockFrame>
-  if(page===2)return <ResourceButtonGuide kind="app"/>
+  if(!isMac&&page===2)return <ResourceButtonGuide kind="app"/>
   if(page===3)return <div className="onboarding-assets">
     <div><BrowseIllustration kind="moments"/><b>① 在电脑微信打开</b></div><ArrowRight className="onboarding-flow"/>
     <div><RefreshIllustration kind="moments"/><b>② 回 Moect 刷新资源</b></div>

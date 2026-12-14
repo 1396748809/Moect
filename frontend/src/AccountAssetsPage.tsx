@@ -8,7 +8,7 @@ import {DateRangePicker} from '@/components/ui/date-range-picker'
 import {ImagePreview} from '@/components/ui/image-preview'
 import {Loader} from '@/components/ui/loader'
 import {toast} from '@/components/ui/toast'
-import {call} from './native'
+import {call,isMac,sourceLabel} from './native'
 import {AssetTutorial,useAssetTutorial} from './AssetTutorial'
 import {DismissibleHelp} from './DismissibleHelp'
 import {WeChatText} from './WeChatText'
@@ -18,7 +18,7 @@ const field='h-9 rounded-full bg-black/[0.04] dark:bg-white/[0.06] px-3 text-[13
 const momentAuthorHelp='列表包含本机朋友圈缓存中出现的账号，重名时请选择具体 UID'
 
 export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTimelineHelp,onConnect,onExportQueued,onRefreshQueued,onRecoverImages,onTutorialChange}:Props){
-  const tutorial=useAssetTutorial(kind)
+  const tutorial=useAssetTutorial(kind,!isMac)
   useEffect(()=>{onTutorialChange?.(tutorial.open);return()=>onTutorialChange?.(false)},[tutorial.open,onTutorialChange])
   const packaging=useArchivePreferences(true)
   const [moreSettings,setMoreSettings]=useState(false)
@@ -27,11 +27,12 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
   const [data,setData]=useState<any>(null),[loading,setLoading]=useState(false),[submitting,setSubmitting]=useState(false),[error,setError]=useState('')
   const [selected,setSelected]=useState<Set<string>>(new Set()),[download,setDownload]=useState(true)
   const [images,setImages]=useState(true),[videos,setVideos]=useState(true),[start,setStart]=useState(''),[end,setEnd]=useState('')
-  const [momentScope,setMomentScope]=useState<'self'|'timeline'|'account'>('self'),[authorInput,setAuthorInput]=useState(''),[authors,setAuthors]=useState<any[]>([])
+  const hasOwner=!isMac||!!library?.profile?.wxid
+  const [momentScope,setMomentScope]=useState<'self'|'timeline'|'account'>(hasOwner?'self':'timeline'),[authorInput,setAuthorInput]=useState(''),[authors,setAuthors]=useState<any[]>([])
   const sticker=kind==='stickers',Icon=sticker?Sticker:Images
   useEffect(()=>{
-    setMomentScope('self');setAuthorInput('');setAuthors([]);setStart('');setEnd('')
-  },[library?.profile?.wxid,library?.demo])
+    setMomentScope(hasOwner?'self':'timeline');setAuthorInput('');setAuthors([]);setStart('');setEnd('')
+  },[library?.profile?.wxid,library?.demo,hasOwner])
   useEffect(()=>{
     let stopped=false;setData(null);setError('');setLoading(true);setSelected(new Set())
     if(!sticker&&start&&end&&start>end){setError('结束日期不能早于开始日期');setLoading(false);return}
@@ -64,13 +65,13 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
   const toggle=(id:string)=>setSelected(previous=>{const result=new Set(previous);result.has(id)?result.delete(id):result.add(id);return result})
   return <><AssetTutorial kind={kind} open={tutorial.open} onClose={tutorial.close}/><div className="page-shell asset-page space-y-6">
     <div className="asset-heading flex items-start justify-between gap-4"><div className="space-y-1.5"><h2 className="text-lg font-semibold flex items-center gap-2"><Icon className="w-5 h-5 text-primary"/>{sticker?'表情包':'朋友圈'}</h2></div>
-      <div className="flex flex-wrap items-center justify-end gap-2"><Button size="sm" variant="ghost" className="rounded-full" onClick={tutorial.show}><BookOpen className="w-3.5 h-3.5 mr-1.5"/>新手教程</Button>{!sticker&&<Button size="sm" variant="outline" className="rounded-full" onClick={onRecoverImages} disabled={!library?.live||busy||submitting}><KeyRound className="w-3.5 h-3.5 mr-1.5"/>恢复图片读取</Button>}<Button id={kind+'-refresh-resources'} size="sm" variant="outline" className="rounded-full" onClick={refresh} disabled={!library?.live||busy||submitting}><RefreshCw className="w-3.5 h-3.5 mr-1.5"/>{busy?'正在整理':'刷新资源快照'}</Button></div>
+      {!isMac&&<div className="flex flex-wrap items-center justify-end gap-2"><Button size="sm" variant="ghost" className="rounded-full" onClick={tutorial.show}><BookOpen className="w-3.5 h-3.5 mr-1.5"/>新手教程</Button>{!sticker&&<Button size="sm" variant="outline" className="rounded-full" onClick={onRecoverImages} disabled={!library?.live||busy||submitting}><KeyRound className="w-3.5 h-3.5 mr-1.5"/>恢复图片读取</Button>}<Button id={kind+'-refresh-resources'} size="sm" variant="outline" className="rounded-full" onClick={refresh} disabled={!library?.live||busy||submitting}><RefreshCw className="w-3.5 h-3.5 mr-1.5"/>{busy?'正在整理':'刷新资源快照'}</Button></div>}
     </div>
-    {!library||library.demo?<div className="rounded-xl bg-primary/5 p-5 space-y-3"><p className="text-sm">请先连接真实微信账号。</p><Button className="rounded-full" onClick={onConnect}>连接微信</Button></div>:<>
+    {!library||library.demo||library.finder?<div className="rounded-xl bg-primary/5 p-5 space-y-3"><p className="text-sm">{isMac?'表情包和朋友圈需要一份带有对应资源库的电脑微信 4.x 备份。':'请先连接真实微信账号。'}</p><Button className="rounded-full" onClick={onConnect}>{sourceLabel}</Button></div>:<>
       {!sticker&&<div className="rounded-xl border border-border/70 p-5 space-y-4">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="朋友圈筛选">
           <DateRangePicker className="min-w-0 max-w-full" startTime={start} endTime={end} onChange={(s,e)=>{setStart(s);setEnd(e)}} emptyLabel="选择时间范围"/>
-          {([['self','我的朋友圈'],['timeline','公共朋友圈'],['account','指定账号']] as const).map(([id,label])=><Button key={id} size="sm" className="rounded-full" variant={momentScope===id?'default':'outline'} aria-pressed={momentScope===id} onClick={()=>setMomentScope(id)}>{label}</Button>)}
+          {([['self','我的朋友圈'],['timeline','公共朋友圈'],['account','指定账号']] as const).filter(([id])=>id!=='self'||hasOwner).map(([id,label])=><Button key={id} size="sm" className="rounded-full" variant={momentScope===id?'default':'outline'} aria-pressed={momentScope===id} onClick={()=>setMomentScope(id)}>{label}</Button>)}
         </div>
         {momentScope==='account'&&<div className="space-y-2">
           <label className="block text-[13px] text-muted-foreground" htmlFor="moment-author">选择或填写微信账号</label>
@@ -86,7 +87,7 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
           </DismissibleHelp>}
       </div>}
       {loading?<div className="flex items-center gap-3 py-12 text-sm text-muted-foreground"><Loader size={18}/>正在读取本机资源列表…</div>:error?<div className="rounded-xl border border-destructive/20 p-5 text-sm text-muted-foreground">{error}</div>:<>
-        {!data?.available?<div className="rounded-xl border border-border/70 p-5 space-y-2"><p className="text-sm font-medium">尚无可读取的{sticker?'表情包':'朋友圈'}缓存</p><p className="text-[13px] text-muted-foreground">{sticker?'请在微信打开表情面板及相应专辑，然后刷新资源快照。':'请在微信浏览相应的朋友圈时间线或账号主页，再刷新资源快照。'}</p></div>:sticker?<>
+        {!data?.available?<div className="rounded-xl border border-border/70 p-5 space-y-2"><p className="text-sm font-medium">尚无可读取的{sticker?'表情包':'朋友圈'}缓存</p><p className="text-[13px] text-muted-foreground">{isMac?'当前备份中没有对应的可读资源库，请检查所选文件夹。':sticker?'请在微信打开表情面板及相应专辑，然后刷新资源快照。':'请在微信浏览相应的朋友圈时间线或账号主页，再刷新资源快照。'}</p></div>:sticker?<>
           <div className="flex items-center justify-between"><p className="text-sm font-medium">{data.groups.length} 个分类 · 共 {data.total} 张 · 已选择 {count} 张</p><Button size="sm" variant="ghost" className="rounded-full" onClick={()=>setSelected(selected.size?new Set():new Set(data.groups.filter((g:any)=>g.count>0).map((g:any)=>g.id)))}>{selected.size?'取消全选':'全选'}</Button></div>
           <div className="sticker-category-grid">{data.groups.map((group:any)=><button key={group.id} type="button" onClick={()=>toggle(group.id)} disabled={!group.count} aria-pressed={selected.has(group.id)} className={`p-4 text-left rounded-xl border transition-colors disabled:opacity-45 ${selected.has(group.id)?'bg-primary/5 border-primary/35':'border-border/70 hover:bg-accent/50'}`}>
             <div className="flex items-center gap-2.5"><div className={`w-7 h-7 rounded-full grid place-items-center shrink-0 ${selected.has(group.id)?'bg-primary text-primary-foreground':'bg-muted text-muted-foreground'}`}>{selected.has(group.id)?<Check className="w-4 h-4"/>:<Sticker className="w-4 h-4"/>}</div><div className="min-w-0"><p className="text-[13px] font-medium truncate" title={group.name}>{group.name}</p><p className="text-xs text-muted-foreground mt-1">{group.count?group.count+' 张表情':'尚未缓存专辑成员'}</p></div></div>
@@ -94,7 +95,7 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
           <div className="text-[13px] text-muted-foreground">
             <SelectionCheckbox label="尝试下载本机尚未缓存的表情资源" showLabel checked={download} onCheckedChange={setDownload}/>
           </div>
-          <div className="flex flex-wrap gap-2"><Button variant="outline" className="rounded-full" disabled={!library?.live||!count||busy||submitting} onClick={cacheStickers}><RefreshCw className="w-4 h-4 mr-2"/>缓存所选表情资源</Button><Button className="rounded-full" disabled={!count||submitting||busy} onClick={exportAll}><Download className="w-4 h-4 mr-2"/>导出所选分类</Button><Button variant="outline" className="rounded-full" disabled={!packaging.loaded||submitting||busy} onClick={event=>{recordSettingsTriggerShape(event);setMoreSettings(true)}}>更多设置</Button></div>
+          <div className="flex flex-wrap gap-2">{!isMac&&<Button variant="outline" className="rounded-full" disabled={!library?.live||!count||busy||submitting} onClick={cacheStickers}><RefreshCw className="w-4 h-4 mr-2"/>缓存所选表情资源</Button>}<Button className="rounded-full" disabled={!count||submitting||busy} onClick={exportAll}><Download className="w-4 h-4 mr-2"/>导出所选分类</Button><Button variant="outline" className="rounded-full" disabled={!packaging.loaded||submitting||busy} onClick={event=>{recordSettingsTriggerShape(event);setMoreSettings(true)}}>更多设置</Button></div>
         </>:<>
           <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-medium">{data.selection?.label||'朋友圈'} · {start||end?'所选时间内':'本地已缓存'} {data.count} 条记录</p>{data.unparsed>0&&<span className="text-xs text-muted-foreground">其中 {data.unparsed} 条结构暂未解析</span>}</div>
           <div className="rounded-xl border border-border/70 p-5">
@@ -126,7 +127,7 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
                   )}
                   {post.image_count>(post.thumbnails?.length||0)&&(
                     <p className="text-xs text-muted-foreground">
-                      {post.media_status?.includes('encrypted')
+                      {isMac?'备份中部分图片缺失或仍处于加密状态。':post.media_status?.includes('encrypted')
                         ?'本地图片已缓存但尚未解密，请点击上方“恢复图片读取”。'
                         :`另有 ${post.image_count-(post.thumbnails?.length||0)} 张图片未预览，可先恢复图片读取；本地未缓存的内容需在微信打开后刷新。`}
                     </p>

@@ -70,12 +70,22 @@ def managed_root(service, root):
     raise ValueError('该目录不是此软件管理的缓存目录。')
 
 
+def check_backup_destination(path, library):
+    if not library:
+        return
+    source = library.get('root') if library.get('finder_account') else library.get('media_dir')
+    if source and path.is_relative_to(Path(source).resolve()):
+        raise ValueError('请选择备份文件夹以外的位置，避免改动原始备份。')
+
+
 def protected_paths(service, root, *, snapshots=True):
     export_folders = [service.config['export_dir'], *(task['folder'] for task in service.config['tasks'] if task.get('folder'))]
     # A user may keep exports beside MoectData under the same parent.
     protected = [folder for value in export_folders if (folder := Path(value).resolve()).is_relative_to(root)]
     fields = ('root', 'assets_root', 'account_dir') if snapshots else ('account_dir',)
     for library in (service.library, service.config.get('library'), service._demo_previous):
+        if library and (library.get('media_dir') or library.get('finder_account')):
+            protected.append(Path(library.get('media_dir') or library['root']).resolve())
         for field in fields:
             if library and library.get(field):
                 protected.append(Path(library[field]).resolve())
@@ -277,6 +287,7 @@ def migrate(service, parent, job):
     if parent.is_relative_to(source):
         raise ValueError('所选文件夹位于当前缓存目录内，请选择上一级或其他位置。')
     for library in (service.library, service.config.get('library'), service._demo_previous):
+        check_backup_destination(parent, library)
         if library and library.get('account_dir') and parent.is_relative_to(Path(library['account_dir']).resolve()):
             raise ValueError('所选文件夹位于微信数据目录内，请选择其他位置。')
     for root in (service.root.resolve(), *retired_roots(service)):
@@ -483,6 +494,8 @@ def cleanup(service, job, limit_bytes=None, total_bytes=None):
 
 
 def source_database_bytes(library):
+    if library.get('finder_account'):
+        return None  # Do not walk an entire iPhone backup for an export estimate.
     root = Path(library['account_dir'])/'db_storage' if library.get('account_dir') else Path(library.get('root') or '')
     if not library.get('root') or not root.is_dir():
         return 0

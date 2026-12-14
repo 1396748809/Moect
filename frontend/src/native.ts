@@ -1,4 +1,7 @@
 declare global {interface Window {QWebChannel:any; qt:any; pywebview:any; __wceNativeRegions?:boolean; __ready?:boolean; __wce?:any}}
+// The Mac host uses WKWebView's standard Cocoa window frame.
+export const isMac = navigator.platform.startsWith('Mac')
+export const sourceLabel = isMac ? '打开备份' : '连接微信'
 let sequence=0
 const pending=new Map<string,{resolve:(value:any)=>void,reject:(e:Error)=>void}>()
 let bridge:any

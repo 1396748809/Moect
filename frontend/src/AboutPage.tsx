@@ -1,3 +1,4 @@
+import {isMac} from './native'
 import {ExternalLink} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 
@@ -9,8 +10,8 @@ export function AboutPage({version,onSource}:{version:string;onSource:(name:stri
         <section className="settings-card about-intro space-y-4">
           <h3 className="text-base font-semibold">Moect</h3>
           <p>Moect 将微信会话、媒体资源、合并转发与离线归档整合为本地桌面软件。</p>
-          <p>支持 HTML / JSON / TXT / CSV / JSONL / Markdown / Excel，可选 ZIP 压缩与 AES 加密。头像和本地附件随导出保存；链接、小程序保留卡片信息。未下载或无法解密的附件会显示状态说明。</p>
-          <p>面向 Windows 微信 4.x。微信更新可能影响兼容性，媒体可用性取决于本地缓存与读取凭据。</p>
+          <p>支持 HTML / JSON / TXT / CSV / JSONL / Markdown / Excel / SQLite，可选 ZIP 压缩与 AES 加密。头像和本地附件随导出保存；链接、小程序保留卡片信息。未下载或无法解密的附件会显示状态说明。</p>
+          <p>{isMac?'Mac 预览版支持已解密的 4.x 数据目录和未加密的 iPhone 本地备份。媒体以备份内的可读文件为准。':'面向 Windows 微信 4.x。微信更新可能影响兼容性，媒体可用性取决于本地缓存与读取凭据。'}</p>
         </section>
         <section className="settings-card about-projects space-y-4">
           <h3 className="text-base font-semibold">项目与链接</h3>
@@ -18,7 +19,7 @@ export function AboutPage({version,onSource}:{version:string;onSource:(name:stri
         </section>
         <section className="settings-card space-y-4">
           <h3 className="text-base font-semibold">数据与隐私</h3>
-          <p>聊天数据在本机处理，媒体和头像按需从来源下载。启动时会联网检查公告与新版本；公告已读状态、密钥与快照均保存在本机。</p>
+          <p>聊天数据在本机处理，媒体和头像按需从来源下载。{isMac?'启动时会联网检查公告。':'启动时会联网检查公告与新版本；公告已读状态、密钥与快照均保存在本机。'}</p>
         </section>
         <section className="settings-card space-y-4">
           <h3 className="text-base font-semibold">字体与许可</h3>
