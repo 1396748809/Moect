@@ -1,0 +1,242 @@
+# -*- coding: utf-8 -*-
+"""账户资源（微信收藏 / 朋友圈 / 表情）命令行入口。
+
+GUI 里由 ``core.service.Service.export_account`` 调用：
+``export_favorites`` / ``export_moments`` / ``export_stickers``。
+这里复用同一批函数，把入口暴露给命令行，供批量与脚本化交付使用。
+
+当前实现：``favorites``。``moments`` 与 ``stickers`` 走同一套装配逻辑，
+按同样方式接入即可。
+"""
+from __future__ import annotations
+
+import sys
+import time
+from datetime import datetime, time as _dtime
+from pathlib import Path
+
+from core.data import Archive
+
+from . import paths
+from . import key as keymod
+
+
+DEFAULT_KEY_FILE = "wx4_keys.json"
+DEFAULT_DECRYPT_DIR = "app/DataBase/decrypted"
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def _repo_root():
+    """仓库根目录（本文件在 <root>/wx4/ 下）。"""
+    return Path(__file__).resolve().parent.parent
+
+
+def _assets_dir():
+    """导出用的界面资源目录 <root>/ui。"""
+    return _repo_root() / "ui"
+
+
+def _noop_cancel():
+    """取消检查桩：命令行不做中断。"""
+    return None
+
+
+_last_status = {"text": None}
+
+
+def _status(msg):
+    """重复的相邻状态只打一次，避免刷屏。"""
+    text = str(msg)
+    if text == _last_status["text"]:
+        return
+    _last_status["text"] = text
+    log("    " + text)
+
+
+def _progress_reporter(step_ratio=20):
+    """按总量百分比回报，不逐条打印。"""
+    state = {"shown": 0}
+
+    def report(count, total):
+        total = total or 0
+        if total and count >= total:
+            log("     完成 %d/%d" % (count, total))
+            _last_status["text"] = None
+            return
+        step = max(1, total // step_ratio) if total else 100
+        if count - state["shown"] < step:
+            return
+        state["shown"] = count
+        _last_status["text"] = None
+        if total:
+            log("     已处理 %d/%d（%d%%）" % (count, total, 100 * count // total))
+        else:
+            log("     已处理 %d" % count)
+
+    return report
+
+
+def _decrypted_dir(args):
+    value = getattr(args, "decrypted_dir", None) or DEFAULT_DECRYPT_DIR
+    p = Path(value).expanduser().resolve()
+    if not p.is_dir():
+        raise SystemExit("解密目录不存在：%s\n请先运行：python -m wx4 decrypt" % p)
+    if not (p / "favorite" / "favorite.db").exists() and not (p / "message").is_dir():
+        raise SystemExit("目录里没有可识别的库文件：%s" % p)
+    return p
+
+
+def _wxid(args):
+    """取 wxid：显式参数优先，否则用最近登录账号。"""
+    explicit = getattr(args, "wxid", None)
+    if explicit:
+        return explicit
+    acc = paths.find_account(None)
+    return acc["wxid"] if acc else ""
+
+
+def _epoch(value, end_of_day=False):
+    """把 YYYY-MM-DD 或 ISO 时间转成本地（微信时区）Unix 秒。"""
+    if value is None:
+        return None
+    try:
+        if len(value) == 10:
+            day = datetime.strptime(value, "%Y-%m-%d").date()
+            stamp = datetime.combine(day, _dtime(23, 59, 59) if end_of_day else _dtime(0, 0, 0))
+        else:
+            stamp = datetime.fromisoformat(value)
+    except ValueError:
+        raise SystemExit("日期格式无效：%s（支持 YYYY-MM-DD 或 ISO 8601）" % value)
+    return int(stamp.timestamp())
+
+
+def _new_folder(export_dir, label):
+    base = Path(export_dir).expanduser().resolve()
+    base.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    folder = base / ("%s_%s" % (label, stamp))
+    folder.mkdir()
+    return folder
+
+
+def _size_text(value):
+    if value < 1024:
+        return "%d B" % value
+    if value < 1024 ** 2:
+        return "%.1f KB" % (value / 1024)
+    if value < 1024 ** 3:
+        return "%.1f MB" % (value / 1024 ** 2)
+    return "%.2f GB" % (value / 1024 ** 3)
+
+
+def _package(folder, password):
+    """把导出目录打成 zip（给了密码就是 AES-256），返回路径、大小和哈希。"""
+    import hashlib
+
+    from core.archive_packaging import package_folder
+
+    target = folder.with_suffix(".zip")
+    if target.exists():
+        raise SystemExit("压缩包已存在：%s" % target)
+    if isinstance(password, str):
+        password = password.encode("utf-8")
+    log("[3/3] 打包 …")
+    package_folder(folder, target, password, _noop_cancel, _status, lambda _v: None,
+                   root_name=folder.name)
+    digest = hashlib.sha256()
+    with target.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    log("     压缩包校验通过")
+    return {"path": target, "size_text": _size_text(target.stat().st_size),
+            "sha256": digest.hexdigest(), "encrypted": bool(password)}
+
+
+def _open_archive(decrypted, wxid):
+    library = {"root": str(decrypted), "wxid": wxid}
+    account = paths.find_account(wxid or None)
+    if account:
+        library["account_dir"] = account.get("path")
+    assets = _assets_dir()
+    if not (assets / "favorites.html").exists():
+        raise SystemExit("缺少导出模板：%s" % (assets / "favorites.html"))
+    return library, Archive(library)
+
+
+# ---------------------------------------------------------------------------
+def cmd_favorites(args):
+    from core.favorites import export_favorites
+
+    decrypted = _decrypted_dir(args)
+    wxid = _wxid(args)
+    log("[1/2] 打开解密库 …")
+    log("     root = %s" % decrypted)
+    log("     wxid = %s" % (wxid or "(未指定)"))
+    library, archive = _open_archive(decrypted, wxid)
+    try:
+        profile = archive.profile()
+        log("     账号 = %s" % profile.get("name"))
+        options = {
+            "articles": not getattr(args, "no_articles", False),
+            "favoriteType": getattr(args, "type", "all") or "all",
+            "_start": _epoch(getattr(args, "start", None)),
+            "_end": _epoch(getattr(args, "end", None), end_of_day=True),
+            "_theme": None,
+        }
+        log("[2/2] 导出收藏 …")
+        log("     时间范围 = %s ~ %s" % (args.start or "最早", args.end or "最新"))
+        log("     类型 = %s   联网取正文 = %s" % (options["favoriteType"], options["articles"]))
+        folder = _new_folder(getattr(args, "export_dir", None) or "app/DataBase/export", "favorites")
+        started = time.monotonic()
+        result = export_favorites(archive, library, options, folder, _assets_dir(),
+                                  _progress_reporter(), _noop_cancel, _status)
+        elapsed = time.monotonic() - started
+    finally:
+        archive.close()
+
+    package = None
+    if getattr(args, "zip", False) or getattr(args, "password", None) or getattr(args, "ask_password", False):
+        password = getattr(args, "password", None)
+        if getattr(args, "ask_password", False) and not password:
+            import getpass
+            password = getpass.getpass("压缩包密码（留空 = 不加密）：").strip() or None
+        package = _package(folder, password)
+        if package and getattr(args, "remove_plain", False):
+            import shutil
+            shutil.rmtree(folder, ignore_errors=True)
+            log("     已删除明文目录：%s" % folder)
+
+    log("")
+    log("完成：%s 条收藏，用时 %d 秒" % (result["count"], int(elapsed)))
+    if not (package and getattr(args, "remove_plain", False)):
+        log("索引页：%s" % result["path"])
+        log("输出目录：%s" % folder)
+    if package:
+        log("")
+        log("压缩包：%s" % package["path"])
+        log("  大小  %s" % package["size_text"])
+        log("  加密  %s" % ("AES-256" if package["encrypted"] else "未加密"))
+        log("  sha256")
+        log("  %s" % package["sha256"])
+    return 0
+
+
+def add_commands(sub):
+    """把账户资源类子命令挂到主解析器上。"""
+    f = sub.add_parser("favorites", help="导出微信收藏（带时间，可按日期筛选）")
+    f.add_argument("--decrypted-dir", default=DEFAULT_DECRYPT_DIR, help="已解密目录（默认 %s）" % DEFAULT_DECRYPT_DIR)
+    f.add_argument("--wxid", help="指定账号 wxid（默认取最近登录账号）")
+    f.add_argument("--export-dir", default="app/DataBase/export", help="导出父目录")
+    f.add_argument("--start", help="起始日期 YYYY-MM-DD（含）")
+    f.add_argument("--end", help="结束日期 YYYY-MM-DD（含）")
+    f.add_argument("--type", default="all", help="收藏类型，all 或数字（all/1/3/5/18 …）")
+    f.add_argument("--no-articles", action="store_true", help="不联网抓取公众号正文，只存标题摘要和链接")
+    f.add_argument("--zip", action="store_true", help="导出后打成压缩包")
+    f.add_argument("--password", help="压缩包密码（AES-256）。会留在命令历史里，敏感场景改用 --ask-password")
+    f.add_argument("--ask-password", action="store_true", help="交互输入压缩包密码，不落命令行历史")
+    f.add_argument("--remove-plain", action="store_true", help="打包成功后删除明文目录（交付用）")
+    f.set_defaults(func=cmd_favorites)
+    return f

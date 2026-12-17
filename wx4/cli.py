@@ -284,6 +284,10 @@ def build_parser():
     m.set_defaults(func=cmd_media)
 
     sub.add_parser("legacy", help="关于老版 3.x 界面的说明").set_defaults(func=cmd_legacy)
+
+    # 账户资源类（收藏 / 朋友圈 / 表情）：复用 core 里 GUI 已用的导出函数。
+    from .account_cli import add_commands as add_account_commands
+    add_account_commands(sub)
     return p
 
 
