@@ -288,6 +288,10 @@ def build_parser():
     # 账户资源类（收藏 / 朋友圈 / 表情）：复用 core 里 GUI 已用的导出函数。
     from .account_cli import add_commands as add_account_commands
     add_account_commands(sub)
+
+    # 本地索引与检索：全程不出网。
+    from .archive_index import add_commands as add_index_commands
+    add_index_commands(sub)
     return p
 
 
