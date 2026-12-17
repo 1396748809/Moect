@@ -224,6 +224,64 @@ def cmd_favorites(args):
     return 0
 
 
+def _counted_progress(step=500):
+    state = {"n": 0}
+
+    def report(count):
+        if count - state["n"] >= step:
+            state["n"] = count
+            log("        已处理 %d 条" % count)
+
+    return report
+
+
+def cmd_session(args):
+    """用 GUI 同款导出器导出会话，支持 md / xlsx / sqlite / jsonl 等 8 种格式。"""
+    from core.exporting import FORMATS, export_session
+
+    fmt = getattr(args, "format", "html")
+    if fmt not in FORMATS:
+        raise SystemExit("不支持的格式：%s（可选：%s）" % (fmt, ", ".join(sorted(FORMATS))))
+    decrypted = _decrypted_dir(args)
+    wxid = _wxid(args)
+    log("[1/2] 打开解密库 …")
+    log("     账号 = %s" % (wxid or "(未指定)"))
+    library, archive = _open_archive(decrypted, wxid)
+    try:
+        rows = {row["username"]: row for row in archive.sessions()}
+        if getattr(args, "session", None):
+            row = rows.get(args.session)
+            if row is None:
+                raise SystemExit("找不到会话：%s（先跑 python -m wx4 sessions 看列表）" % args.session)
+            targets = [row]
+        elif getattr(args, "all", False):
+            targets = list(rows.values())
+        else:
+            raise SystemExit("请用 --session <wxid> 指定会话，或用 --all 导出全部")
+        folder = _new_folder(getattr(args, "export_dir", None) or "app/DataBase/export",
+                             "session_%s" % fmt)
+        log("[2/2] 导出 %d 个会话 → 格式 %s" % (len(targets), fmt))
+        started = time.monotonic()
+        options = {"format": fmt, "_theme": None}
+        if getattr(args, "no_media", False):
+            options["quick_export"] = True
+            log("     跳过媒体与头像（--no-media）")
+        total = 0
+        for index, row in enumerate(targets, 1):
+            if len(targets) > 1:
+                log("  (%d/%d) %s" % (index, len(targets), row["display"]))
+            result = export_session(archive, row, options, folder, _assets_dir(),
+                                    _counted_progress(), _noop_cancel, _status)
+            total += result["count"]
+        elapsed = time.monotonic() - started
+    finally:
+        archive.close()
+    log("")
+    log("完成：%d 个会话，%d 条消息，用时 %d 秒" % (len(targets), total, int(elapsed)))
+    log("输出目录：%s" % folder)
+    return 0
+
+
 def add_commands(sub):
     """把账户资源类子命令挂到主解析器上。"""
     f = sub.add_parser("favorites", help="导出微信收藏（带时间，可按日期筛选）")
@@ -239,4 +297,15 @@ def add_commands(sub):
     f.add_argument("--ask-password", action="store_true", help="交互输入压缩包密码，不落命令行历史")
     f.add_argument("--remove-plain", action="store_true", help="打包成功后删除明文目录（交付用）")
     f.set_defaults(func=cmd_favorites)
+
+    s = sub.add_parser("session", help="导出会话，支持 html/json/jsonl/txt/csv/md/xlsx/sqlite")
+    s.add_argument("--decrypted-dir", default=DEFAULT_DECRYPT_DIR, help="已解密目录（默认 %s）" % DEFAULT_DECRYPT_DIR)
+    s.add_argument("--wxid", help="指定账号 wxid（默认取最近登录账号）")
+    s.add_argument("--export-dir", default="app/DataBase/export", help="导出父目录")
+    s.add_argument("-f", "--format", default="html",
+                   help="导出格式：html / json / jsonl / txt / csv / md / xlsx / sqlite")
+    s.add_argument("--session", help="会话 wxid（单个，先用 python -m wx4 sessions 查）")
+    s.add_argument("--all", action="store_true", help="导出全部会话（数量多时很慢）")
+    s.add_argument("--no-media", action="store_true", help="不导出图片/语音/文件，只出数据（xlsx/sqlite 等建议开）")
+    s.set_defaults(func=cmd_session)
     return f
