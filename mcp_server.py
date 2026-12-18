@@ -19,6 +19,8 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 from typing_extensions import TypedDict
 
+from core import action_scan
+from core import action_store
 from core.data import Archive
 from core.exporting import export_session as run_export, safe_name, unused_folder
 from core.paths import app_data_root
@@ -306,6 +308,98 @@ def create_server(data_dir: Path, allowed_sessions: frozenset[str] = frozenset()
                     break
         return {'posts': posts, 'returned': len(posts), 'limit': limit,
                 'scope': 'self', 'notice': '仅包含本机已缓存的动态。'}
+
+    def _action_store():
+        return action_store.ActionStore(action_store.default_path())
+
+    @server.tool(annotations=READ_ONLY)
+    def list_action_candidates(hours: Annotated[int, Field(ge=1, le=720)] = 24,
+                               limit: PageSize = 20,
+                               scope: str = 'group',
+                               chats: SearchText = '',
+                               max_chats: Annotated[int, Field(ge=1, le=200)] = 40,
+                               status: str = 'all',
+                               refresh: bool = True) -> dict:
+        """挑出可能需要你处理的候选，并带上它的处理状态。
+
+        这是**粗筛**，不是判断。每条都带 reasons，说明它为什么被挑出来；
+        真正算不算待办，由人或上层 Agent 决定。全程本地规则，不调模型、不联网。
+
+        状态是持久化的，第二天不会重新冒出来：
+        pending 待判断 / today 今日待办 / done 已处理 / ignored 已忽略。
+        status 可按其中一个筛选，用 all 看全部。
+
+        refresh=False 时不重新扫描，直接读已存下的清单。
+        scope: group 只看群聊、private 只看私聊、all 都看。
+        chats: 逗号分隔的会话名或 ID，留空按最近活动取前 max_chats 个。
+        """
+        if status not in ('all',) + action_store.STATES:
+            raise ToolError('status 只能是 all / %s。' % ' / '.join(action_store.STATES))
+        if scope not in ('group', 'private', 'all'):
+            raise ToolError('scope 只支持 group / private / all。')
+
+        store = _action_store()
+        added = 0
+        total = 0
+        scanned = 0
+
+        if refresh:
+            wanted = {part.strip() for part in chats.replace('，', ',').split(',') if part.strip()}
+            with open_snapshot(config) as (_, archive):
+                rows = archive.sessions()
+                if scope == 'group':
+                    rows = [row for row in rows if row.get('category') == 'group']
+                elif scope == 'private':
+                    rows = [row for row in rows if row.get('category') != 'group']
+                if allowed_sessions:
+                    rows = [row for row in rows if row['username'] in allowed_sessions]
+                if wanted:
+                    rows = [row for row in rows
+                            if row['username'] in wanted or row['display'] in wanted]
+                rows.sort(key=lambda row: row.get('last_time') or 0, reverse=True)
+                rows = rows[:max_chats]
+                scanned = len(rows)
+                candidates, total = action_scan.scan(archive, rows, hours=hours, limit=200)
+            added = store.upsert(candidates)
+
+        rows = store.list(status=status, limit=limit)
+        for row in rows:
+            row['time'] = display_time(row.get('time'))
+            row['key'] = action_store.key_of(row.get('session_id', ''), row.get('message_id', ''))
+        return {'candidates': rows, 'returned': len(rows),
+                'added': added, 'raw_hits': total, 'scanned_chats': scanned,
+                'hours': hours, 'scope': scope, 'status': status,
+                'summary': store.summary(),
+                'notice': '规则粗筛的候选，不是确认的待办；请结合上下文判断。'}
+
+    @server.tool(annotations=WRITE)
+    def update_action_status(session_id: Annotated[str, Field(min_length=1, max_length=256)],
+                             message_id: Annotated[str, Field(min_length=1, max_length=64)],
+                             status: str,
+                             note: SearchText = '') -> dict:
+        """改一条候选的处理状态：pending / today / done / ignored。
+
+        只写本地的待办清单，不动微信里的任何数据。
+        """
+        if status not in action_store.STATES:
+            raise ToolError('状态只能是 %s。' % ' / '.join(action_store.STATES))
+        store = _action_store()
+        key = action_store.key_of(session_id, message_id)
+        try:
+            record = store.set_status(key, status, note or None)
+        except KeyError:
+            raise ToolError('没有这条候选。先用 list_action_candidates 扫出来，再改状态。')
+        except ValueError as error:
+            raise ToolError(str(error)) from error
+        record = dict(record)
+        record['time'] = display_time(record.get('time'))
+        record['key'] = key
+        return {'updated': True, 'item': record, 'summary': store.summary()}
+
+    @server.tool(annotations=READ_ONLY)
+    def action_summary() -> dict:
+        """看待办清单的四个状态各有多少条。"""
+        return _action_store().summary()
 
     if export_allowed(config):
 
