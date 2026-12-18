@@ -9,7 +9,7 @@ import webview
 from core.service import Service
 from core.version import SOURCE_URLS, MCP_NAME
 from core.edge_chrome import NativeFrame
-from core.paths import app_data_root
+from core.paths import app_data_root, record_install_location
 from core.window_state import DEFAULT_SIZE,MIN_SIZE,WindowPlacement
 from core.windows_shell import reveal_file
 
@@ -158,6 +158,7 @@ def main():
         return run(args.self_check)
     # Select monitor-native physical pixels before creating any HWND.
     ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    record_install_location()
     service=Service(BASE/'ui',args.data_dir)
     if args.demo:service.demo()
     api=Api(service)

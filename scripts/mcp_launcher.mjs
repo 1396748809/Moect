@@ -19,14 +19,37 @@
  * risk mangling frames.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
 const EXE = 'YourArchiveMCP.exe';
 
+/**
+ * The desktop app writes its own installation folder on every start, so this
+ * file knows exactly where it built from. Portable copies have no installer,
+ * which is why the app records it rather than the setup program.
+ */
+function fromLocator() {
+  const localAppData = process.env.LOCALAPPDATA;
+  if (!localAppData) return null;
+  const locator = join(localAppData, 'YourArchive', 'install.json');
+  try {
+    if (!existsSync(locator)) return null;
+    const data = JSON.parse(readFileSync(locator, 'utf8'));
+    const dir = data && data.install_dir;
+    if (typeof dir === 'string' && dir) return join(dir, EXE);
+  } catch {
+    /* unreadable or stale record: fall through to scanning */
+  }
+  return null;
+}
+
 function candidates() {
   const list = [];
+  // Explicit override first, then what the app recorded, then guessing.
   if (process.env.YOURARCHIVE_MCP) list.push(process.env.YOURARCHIVE_MCP);
+  const recorded = fromLocator();
+  if (recorded) list.push(recorded);
   if (process.env.YOURARCHIVE_HOME) list.push(join(process.env.YOURARCHIVE_HOME, EXE));
 
   const localAppData = process.env.LOCALAPPDATA;

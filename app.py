@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow, QFileDialog, QMessageBo
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineUrlRequestInterceptor, QWebEnginePage, QWebEngineSettings, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
+from core.paths import record_install_location
 from core.service import Service
 from core.version import SOURCE_URLS
 from core.window_chrome import configure_frame, native_message
@@ -188,6 +189,9 @@ def main():
     parser.add_argument('--smoke',help='Synthetic UI test output directory')
     args=parser.parse_args()
     app=QApplication(sys.argv[:1])
+    # Tell the MCP launcher where this build lives, so a portable copy
+    # on any drive can be found without guessing.
+    record_install_location()
     app.setApplicationName('YourArchive'); app.setOrganizationName('Moect')
     service=Service(BASE/'ui',root=args.data_dir)
     if args.demo: service.demo()

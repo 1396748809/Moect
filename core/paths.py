@@ -1,6 +1,8 @@
 """Moect storage, with compatibility for an existing pre-rename installation."""
+import json
 import os
 import stat
+import sys
 import tempfile
 import uuid
 from pathlib import Path
@@ -115,3 +117,41 @@ def default_export_root():
     root=spare_drive()
     if root:return root/new_folder_name()/'exports'
     return Path.home()/'Documents'/new_folder_name()/'exports'
+
+
+def install_locator_path():
+    """Small file that tells outside tools where this installation lives.
+
+    The MCP launcher reads it so it does not have to guess between drives.
+    Written by the desktop app on every start, which covers portable builds
+    that were never installed.
+    """
+    return _local_app_dir()/new_folder_name()/'install.json'
+
+
+def record_install_location(folder=None):
+    """Remember where the program lives, next to the unavoidable EXE names.
+
+    Best effort: a locked or read-only profile must never stop the app from
+    starting, so every failure here is swallowed.
+    """
+    if folder is None:
+        # Only a frozen build knows its real installation folder; running from
+        # source would record the venv's Scripts directory instead.
+        if not getattr(sys,'frozen',False):
+            return None
+        folder=Path(sys.executable).resolve().parent
+    folder=Path(folder).resolve()
+    payload={'install_dir':str(folder),'exe':'YourArchive.exe'}
+    try:
+        from .version import EXE_NAME
+        payload['exe']=EXE_NAME
+    except Exception:
+        pass
+    target=install_locator_path()
+    try:
+        target.parent.mkdir(parents=True,exist_ok=True)
+        atomic_write_bytes(target,json.dumps(payload,ensure_ascii=False).encode('utf-8'))
+        return target
+    except OSError:
+        return None
