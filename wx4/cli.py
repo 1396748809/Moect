@@ -236,7 +236,10 @@ def build_parser():
 
     sub.add_parser("info", help="查看环境探测结果").set_defaults(func=cmd_info)
     sub.add_parser("key", help="提取数据库密钥").set_defaults(func=cmd_key)
-    sub.add_parser("decrypt", help="解密数据库").set_defaults(func=cmd_decrypt)
+    d = sub.add_parser("decrypt", help="解密数据库")
+    d.add_argument("--out-dir", default=DEFAULT_DECRYPT_DIR,
+                    help="解密输出目录（默认 %s）" % DEFAULT_DECRYPT_DIR)
+    d.set_defaults(func=cmd_decrypt)
 
     def add_common(sp, with_read=True):
         sp.add_argument("--out-dir", default=DEFAULT_DECRYPT_DIR,
@@ -305,7 +308,7 @@ def main(argv=None):
     if not getattr(args, "func", None):
         p.print_help()
         return 0
-    if args.cmd in ("all", "sessions", "show", "export"):
+    if args.cmd in ("all", "sessions", "show", "export", "decrypt"):
         args.out_dir = getattr(args, "out_dir", DEFAULT_DECRYPT_DIR)
         args.decrypted_dir = getattr(args, "decrypted_dir", DEFAULT_DECRYPT_DIR)
     t0 = time.time()
