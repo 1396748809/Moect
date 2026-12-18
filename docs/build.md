@@ -15,7 +15,7 @@ python scripts/build.py
 python scripts/package_release.py .\release --no-source
 ```
 
-`scripts/build.py` 从 `core/version.py` 读取版本，生成 `dist/Moect/Moect.exe`、完整依赖目录、独立更新组件及受管理文件清单。`MoectMCP.exe` 一并打入安装版和便携版，由支持 stdio 的 Agent 客户端按需启动。[MCP 接入指南](mcp.md)
+`scripts/build.py` 从 `core/version.py` 读取版本，生成 `dist/Moect/` 及受管理文件清单。`scripts/windows.spec` 将 `Moect.exe` 和 `MoectMCP.exe` 打包到同一目录，共用 `_internal` 里的运行环境。更新器需在程序目录外运行，仍单独打包。[MCP 接入指南](mcp.md)
 
 安装脚本读取 EXE 版本，生成 `Moect-版本号-Setup-x64.exe`。打包脚本生成便携 ZIP 与校验文件。便携包不附带使用说明和修复说明，保留运行依赖及许可证。
 

@@ -15,9 +15,9 @@ from zipfile import ZipFile
 import pyzipper
 
 from core.service import Service
-from core.exporting import export_session
+from core.exporting import export_session, readable_text
 from core.archive_packaging import folder_sizes
-from core.sqlite_export import arrange_sqlite_media, merge_sqlite_exports, message_table
+from core.sqlite_export import arrange_sqlite_media, merge_sqlite_exports, message_table, write_sqlite_session
 from edge_app import Api
 from tests.test_core import SESSION, USER
 from tests.test_resources import ASSETS, PNG, media_fixture
@@ -214,6 +214,42 @@ class SqliteExportTests(unittest.TestCase):
             arrange_sqlite_media(folder, lambda: None)
         self.assertEqual({f.name for f in (folder/'media'/'001'/'file').iterdir()}, {'a.txt','b.txt'})
         self.assertEqual({f.name for f in (folder/'media'/'002'/'file').iterdir()}, {'c.txt'})
+
+    def test_forward_and_quote_paths_follow_media_without_editing_literal_text(self):
+        image = 'media/image/' + 'a' * 32 + '.png'
+        original = 'media/original/' + 'b' * 32 + '.dat'
+        literal = '正文中的路径\n' + image + '\n' + original
+        quoted = dict(text='图片', resources=[dict(path=image)])
+        nested = dict(text='原件', resources=[dict(path=original)], quote=quoted)
+        message = dict(kind='quote', create_time=1800000010, text=literal, quote=quoted,
+                       forward=dict(messages=[nested, dict(text='界' * 360000), quoted]))
+        for batch in (False, True):
+            with self.subTest(batch=batch):
+                folder = self.root / ('batch' if batch else 'single')
+                child = folder/'child' if batch else folder
+                for name in (image, original, 'media/image/other.png'):
+                    path = child/name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(PNG)
+                db_path = child/'chatlog.db'
+                write_sqlite_session(db_path, dict(username=SESSION, display='测试群'),
+                                     [message], readable_text, lambda _: None, lambda: None)
+                if batch:
+                    db_path = merge_sqlite_exports(folder, [dict(path=db_path, sqlite_session=SESSION)], lambda: None)
+                with patch('core.sqlite_export.CHATLOG_MEDIA_BATCH_FILES', 1):
+                    arrange_sqlite_media(folder, lambda: None)
+                with closing(sqlite3.connect(db_path)) as db:
+                    preview, full = db.execute(f'SELECT message_content,full_message_content FROM {message_table(SESSION)}').fetchone()
+                new_image = 'media/001/image/' + Path(image).name
+                new_original = 'media-extra/original/' + Path(original).name
+                for body in (preview, full):
+                    self.assertTrue(body.startswith(literal))
+                    self.assertIn(new_image, body)
+                    self.assertIn(new_original, body)
+                self.assertTrue(full.endswith(new_image))
+                self.assertEqual(full.count(new_image), 3)
+                self.assertTrue((folder/new_image).is_file() and (folder/new_original).is_file())
+                self.assertFalse(list(folder.glob('*.jsonl')))
 
     def test_batch_keeps_voice_files_separate_when_conversations_share_a_server_id(self):
         source = self.root/'fixture'/'db'/'message'

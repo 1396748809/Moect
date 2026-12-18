@@ -12,16 +12,16 @@
 
 YourArchive 在**你自己的电脑上**读取微信的本地数据，导出成可以双击打开、断网也能看的档案。它只读，不修改、不回写微信；全过程不联网，也不把内容发到任何服务器。
 
-代码是 Python 3.11 + pywebview/WebView2 + React/TypeScript，界面用 WebView2 渲染。
+代码是 Python 3.11 + pywebview/WebView2 + React/TypeScript，界面用 WebView2 渲染。
 
 ## 能留下什么
 
-| 内容 | 说明 |
-| --- | --- |
-| 聊天记录 | 单聊、群聊、公众号、系统消息；文字、图片、语音、视频、文件、引用、转账、合并转发 |
-| 朋友圈 | 我的、公共、指定账号；九宫格、视频、可用的点赞评论 |
-| 表情包 | 收藏的表情、自定义表情、已安装专辑，保留动画 |
-| 微信收藏 | 按类型、日期、关键词筛选，导出正文与可用附件 |
+| 内容 | 说明 |
+| --- | --- |
+| 聊天记录 | 单聊、群聊、公众号、系统消息；文字、图片、语音、视频、文件、引用、转账、合并转发 |
+| 朋友圈 | 我的、公共、指定账号；九宫格、视频、可用的点赞评论 |
+| 表情包 | 收藏的表情、自定义表情、已安装专辑，保留动画 |
+| 微信收藏 | 按类型、日期、关键词筛选，导出正文与可用附件 |
 
 导出格式：**HTML / JSON / JSONL / TXT / CSV / Markdown / Excel / SQLite**，可选 ZIP 与 AES-256 加密。
 
@@ -39,7 +39,7 @@ YourArchive 在**你自己的电脑上**读取微信的本地数据，导出成�
 
 **没有服务器参与。** 你在断网状态下也能跑完整流程。
 
-### 默认位置
+### 默认位置
 
 数据、导出和安装都放在**非系统盘**的 `YourArchive` 目录（D/E/F/G 中第一个可写的盘）。机器上只有 C 盘时退回 `%LOCALAPPDATA%\YourArchive`。
 
@@ -64,7 +64,7 @@ YourArchive 在**你自己的电脑上**读取微信的本地数据，导出成�
 
 九个只读，一个受限写。
 
-**路径不再硬编码**：启动器 `scripts/mcp_launcher.mjs` 会依次查 `YOURARCHIVE_MCP` 环境变量、`install.json`、`YOURARCHIVE_HOME`、用户级安装目录，最后才扫 D/E/F 盘。程序换位置不用改 agent 配置。
+**路径不再硬编码**：启动器 `scripts/mcp_launcher.mjs` 会依次查 `YOURARCHIVE_MCP` 环境变量、`install.json`、`YOURARCHIVE_HOME`、用户级安装目录，最后才扫 D/E/F 盘。程序换位置不用改 agent 配置。
 
 ```toml
 # Codex 的 ~/.codex/config.toml

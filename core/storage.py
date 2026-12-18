@@ -73,7 +73,7 @@ def managed_root(service, root):
 def protected_paths(service, root, *, snapshots=True):
     export_folders = [service.config['export_dir'], *(task['folder'] for task in service.config['tasks'] if task.get('folder'))]
     # A user may keep exports beside MoectData under the same parent.
-    protected = [folder for value in export_folders if (folder := Path(value).resolve()).is_relative_to(root)]
+    protected = [folder for value in export_folders if (folder := Path(value).resolve()).is_relative_to(root) and folder != root]
     fields = ('root', 'assets_root', 'account_dir') if snapshots else ('account_dir',)
     for library in (service.library, service.config.get('library'), service._demo_previous):
         for field in fields:
@@ -349,6 +349,7 @@ def migrate(service, parent, job):
                 service.library = relocated(service.library)
                 service._demo_previous = relocated(service._demo_previous)
                 service.config['library'] = relocated(service.config.get('library'))
+                service.relocate_session_preferences(old_config.get('library'))
                 service.config['storage_dir'] = str(destination)
                 service.config['storage_history'] = list(dict.fromkeys([*service.config['storage_history'], str(source)]))
                 service.save()

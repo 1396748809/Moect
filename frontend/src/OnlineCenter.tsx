@@ -29,7 +29,7 @@ const OnlineMarkdown=memo(function OnlineMarkdown({body}:{body:string}){
 })
 
 // An automatic notice has no click event, so use the announcement shortcut's resting shape.
-const automaticNoticeShape={width:36,height:36,radius:18}
+const automaticNoticeShape={width:36,height:36}
 
 export function OnlineCenter({summary,blocked,sidebar}:{summary:any;blocked:boolean;sidebar:boolean}){
   const [data,setData]=useState<any>(null),[mode,setMode]=useState<'notices'|'update'|null>(null),[panel,setPanel]=useState<'notices'|'update'>('notices'),[selected,setSelected]=useState(''),[remaining,setRemaining]=useState(2),[saving,setSaving]=useState(false),[host,setHost]=useState<HTMLElement|null>(null)

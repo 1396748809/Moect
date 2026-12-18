@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 import webview
-from core.service import Service
+from core.service import Service, check_request_size
 from core.version import SOURCE_URLS, MCP_NAME
 from core.edge_chrome import NativeFrame
 from core.paths import app_data_root, record_install_location
@@ -32,8 +32,7 @@ class Api:
         try:
             if not isinstance(action,str) or not isinstance(payload or {},dict):raise ValueError('请求无效')
             payload=payload or {}
-            bounded = {k: v for k, v in payload.items() if k != 'sessions'} if action == 'export' else payload
-            if len(json.dumps(bounded))>100000:raise ValueError('请求过大')
+            check_request_size(action, payload)
             svc=self._service;window=self._window
             if action.startswith('window_'):
                 if action=='window_overlay':
@@ -55,12 +54,13 @@ class Api:
                 elif action=='window_close':window.destroy()
                 elif action!='window_state':raise ValueError('不支持的窗口操作')
                 return {'result':{'maximized':self._frame.isMaximized()}}
-            if action in ('choose_archive','choose_output','choose_storage','choose_cache','choose_diagnostics'):
+            if action in ('choose_archive','choose_output','choose_storage','choose_cache','choose_diagnostics','choose_incremental'):
                 folders=window.create_file_dialog(webview.FileDialog.FOLDER)
                 if not folders:return {'result':{'cancelled':True}}
                 if action=='choose_output':
                     result=svc.set_export_directory(folders[0])
                 elif action=='choose_archive':result=svc.import_archive(folders[0])
+                elif action=='choose_incremental':result=svc.preview_incremental(folder=folders[0],request=payload.get('request'))
                 elif action=='choose_cache':result=svc.storage_job('storage_migrate', folders[0])
                 elif action=='choose_diagnostics':
                     from core.diagnostics import write_report
@@ -159,7 +159,18 @@ def main():
     # Select monitor-native physical pixels before creating any HWND.
     ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     record_install_location()
-    service=Service(BASE/'ui',args.data_dir)
+    try:
+        service=Service(BASE/'ui', args.data_dir, True)
+    except OSError as exc:
+        ctypes.windll.user32.MessageBoxW(None, str(exc), 'YourArchive 启动失败', 0x10)
+        return 1
+    try:
+        return run_window(args, service)
+    finally:
+        service.shutdown()
+
+
+def run_window(args, service):
     if args.demo:service.demo()
     api=Api(service)
     window=webview.create_window('YourArchive · 聊天记录归档',(UI/'index.html').as_uri(),
@@ -184,7 +195,6 @@ def main():
     except RuntimeError as error:
         if not str(error).startswith('Failed to resolve Python.Runtime.Loader.Initialize from '):
             raise
-        service.shutdown()
         ctypes.windll.user32.MessageBoxW(None,
             '无法加载 YourArchive 的界面组件 Python.Runtime.dll。\n\n'
             '如果使用便携版，请右键官方下载的 ZIP，打开「属性」。如果有「解除锁定」，勾选并应用后，'

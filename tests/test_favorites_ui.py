@@ -41,7 +41,9 @@ class FavoritesUiTests(unittest.TestCase):
         page.expose_function('favoriteAction',action)
         page.evaluate('''()=>{const invoke=window.pywebview.api.invoke;window.pywebview.api.invoke=async(action,payload={})=>{
           if((action==='account_assets'&&payload.kind==='favorites')||action==='favorite_preview'||(action==='export_account'&&payload.kind==='favorites')||(['tutorial_status','tutorial_seen'].includes(action)&&payload.kind==='favorites'))return {result:await window.favoriteAction(action,payload)};
-          return invoke(action,payload);
+          const response=await invoke(action,payload);
+          if(action==='state')response.result.library.data_revision=window.__mediaRevision;
+          return response;
         }}''')
         page.locator('#nav-favorites').click()
         page.get_by_role('heading',name='收藏怎么导出？',exact=True).wait_for()
@@ -68,6 +70,9 @@ class FavoritesUiTests(unittest.TestCase):
         page.get_by_text('已选 95 / 96 条',exact=True).wait_for()
         page.get_by_role('button',name='下一页',exact=True).click()
         page.get_by_text('2 / 2',exact=True).wait_for()
+        page.evaluate("window.__mediaRevision='recovered'")
+        page.wait_for_function("()=>window.__wce.state.library.data_revision==='recovered'")
+        self.assertEqual(select_all.get_attribute('aria-checked'),'mixed')
         image_card=page.locator('.asset-page article').filter(has=page.get_by_role('heading',name='图片收藏',exact=True))
         image_card.get_by_role('button',name='预览内容',exact=True).click()
         page.get_by_role('dialog').get_by_alt_text('收藏图片预览').wait_for()
@@ -76,6 +81,7 @@ class FavoritesUiTests(unittest.TestCase):
         page.get_by_role('button',name='导出所选收藏',exact=True).click()
         page.locator('[aria-label="任务分类"]').wait_for()
         self.assertEqual(len(exported),1);self.assertIsNone(exported[0]['ids']);self.assertEqual(len(exported[0]['exclude_ids']),1)
+        self.assertEqual(exported[0]['selectedCount'],95)
         self.assertFalse(exported[0]['articles'])
         page.locator('#nav-favorites').click();page.get_by_role('heading',name='收藏',exact=True).wait_for()
         self.assertEqual(page.get_by_role('heading',name='收藏怎么导出？',exact=True).count(),0)

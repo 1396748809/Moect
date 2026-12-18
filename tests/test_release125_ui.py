@@ -168,6 +168,231 @@ class Release125UiTests(unittest.TestCase):
         self.assertEqual(tooltip.evaluate('el => getComputedStyle(el).borderBottomWidth'), '1px')
         self.assertEqual(errors,[])
 
+    def test_incremental_export_previews_once_then_uses_task_progress_and_completion(self):
+        task = dict(id='initial', kind='export', category='sessions', format='html', title='单人归档',
+                    status='completed', incremental=True)
+        page, errors = self.app(tasks=[task, dict(task, id='legacy', incremental=False),
+                                     dict(task, id='pending', status='queued')])
+        page.evaluate("""() => {
+          const api=window.pywebview.api, invoke=api.invoke;
+          window.previews=[]; window.starts=[];
+          api.invoke=async(action,payload)=>{
+            if(action==='preview_incremental'){
+              window.previews.push(payload);
+              await new Promise(resolve=>window.finishPreview=resolve);
+              return {result:{token:'checked',name:'普通好友',updated_at:'2026-12-10T14:30',count:900,batch:0,
+                choices:[{direction:'after',added:17,changed:1,legacy:false,remote:true}]}};
+            }
+            if(action==='start_incremental'){
+              window.starts.push(payload);
+              await new Promise(resolve=>window.finishStart=resolve);
+              window.__fixtureTasks.unshift({id:'new',kind:'export',category:'sessions',format:'html',
+                title:'更新普通好友',status:'running',progress:42});
+              return {result:{job:'new'}};
+            }
+            return invoke(action,payload);
+          };
+        }""")
+        trigger = page.get_by_role('button', name='增量更新', exact=True)
+        expect(trigger).to_have_count(1)
+        page.locator('#nav-tasks').click()
+        expect(trigger).to_have_text('')
+        expect(trigger).to_have_attribute('title', '增量更新')
+        expect(trigger.locator('svg')).to_be_visible()
+        for title in ('打开文件位置', '打开导出文件'):
+            sibling = trigger.locator('..').get_by_title(title, exact=True)
+            expect(sibling).to_have_class(trigger.get_attribute('class'))
+        trigger.evaluate('button=>{button.click();button.click()}')
+        dialog = page.get_by_role('dialog', name='增量更新', exact=True)
+        expect(dialog.get_by_text('正在核对归档…', exact=True)).to_be_visible()
+        expect(dialog.locator('.frosted-dialog')).to_have_count(1)
+        start = dialog.get_by_role('button', name='开始更新', exact=True)
+        expect(start).to_be_disabled()
+        self.assertEqual(page.evaluate('window.previews'), [dict(id='initial', request=1)])
+        page.evaluate('window.finishPreview()')
+        for text in ('普通好友','上次更新 2026-12-10 14:30','已有 900 条','新增 17 条','沿用上次设置，允许联网补充新增消息的资源。'):
+            expect(dialog.get_by_text(text, exact=True)).to_be_visible()
+        expect(dialog.get_by_role('group', name='补充范围')).to_have_count(0)
+        start.evaluate('button=>{button.click();button.click()}')
+        expect(dialog.get_by_role('button', name='正在提交…', exact=True)).to_be_disabled()
+        page.keyboard.press('Escape')
+        expect(dialog).to_be_visible()
+        page.evaluate('window.finishStart()')
+        expect(dialog).to_be_hidden()
+        expect(page.get_by_text('42%', exact=True)).to_be_visible()
+        self.assertEqual(page.evaluate('window.starts'), [dict(token='checked', direction='after')])
+        page.evaluate("window.__fixtureTasks[0].status='completed'")
+        expect(page.locator('[data-qce-toaster]').get_by_text('导出完成', exact=True)).to_have_count(1)
+        self.assertEqual(errors, [])
+
+    def test_incremental_cancel_ignores_stale_preview_and_empty_snapshot(self):
+        task = dict(id='slow', kind='export', category='sessions', format='html', title='旧归档',
+                    status='completed', incremental=True)
+        page, errors = self.app(tasks=[task])
+        page.evaluate("""() => {
+          const api=window.pywebview.api, invoke=api.invoke;
+          window.picked=0;
+          api.invoke=async(action,payload)=>{
+            if(action==='preview_incremental'){
+              await new Promise(resolve=>window.latePreview=resolve);
+              return {result:{token:'old',name:'过期结果',updated_at:'2026-12-01',count:3,batch:0,
+                choices:[{direction:'after',added:7,changed:1,legacy:false,remote:false}]}};
+            }
+            if(action==='choose_incremental'){
+              if(++window.picked===1)return {result:{cancelled:true}};
+              return {result:{token:'other',name:'另一份归档',updated_at:'2026-12-15',count:25,batch:0,choices:[]}};
+            }
+            return invoke(action,payload);
+          };
+        }""")
+        page.locator('#nav-tasks').click()
+        page.get_by_role('button', name='增量更新', exact=True).click()
+        dialog = page.get_by_role('dialog', name='增量更新', exact=True)
+        dialog.get_by_role('button', name='取消', exact=True).click()
+        expect(dialog).to_be_hidden()
+        choose = page.get_by_role('button', name='增量', exact=True)
+        choose.click()
+        page.wait_for_function('window.picked===1')
+        expect(dialog).to_be_hidden()
+        choose.click()
+        expect(dialog.get_by_text('暂无新增消息', exact=True)).to_be_visible()
+        page.evaluate('window.latePreview()')
+        expect(dialog.get_by_role('button')).to_have_count(1)
+        expect(dialog.get_by_text('另一份归档', exact=True)).to_be_visible()
+        dialog.get_by_role('button', name='知道了', exact=True).click()
+        expect(dialog).to_be_hidden()
+        self.assertIn('cancel_incremental_preview', page.evaluate('window.__calls'))
+        self.assertNotIn('start_incremental', page.evaluate('window.__calls'))
+        self.assertEqual(errors, [])
+
+    def test_incremental_can_reselect_archive_without_task_history(self):
+        page, errors = self.app()
+        page.evaluate("""() => {
+          const api=window.pywebview.api,invoke=api.invoke;
+          window.picks=0;
+          api.invoke=async(action,payload)=>{
+            if(action==='choose_incremental'){
+              if(++window.picks===1)return {error:'请选择完整的归档目录'};
+              return {result:{token:'moved',name:'移动后的归档',updated_at:'2026-12-10',count:20,batch:0,
+                choices:[{direction:'after',added:8,changed:1,legacy:false,remote:false}]}};
+            }
+            if(action==='start_incremental')return {error:'快照已变化，请重新核对'};
+            return invoke(action,payload);
+          };
+        }""")
+        page.locator('#nav-tasks').click()
+        page.get_by_role('button', name='增量', exact=True).click()
+        dialog = page.get_by_role('dialog', name='增量更新', exact=True)
+        expect(dialog.get_by_role('alert')).to_have_text('请选择完整的归档目录')
+        choose = dialog.get_by_role('button', name='重新选择归档', exact=True)
+        choose.click()
+        expect(dialog.get_by_text('移动后的归档', exact=True)).to_be_visible()
+        dialog.get_by_role('button', name='开始更新', exact=True).click()
+        expect(dialog.get_by_role('alert')).to_have_text('快照已变化，请重新核对')
+        expect(choose).to_be_enabled()
+        self.assertEqual(errors, [])
+
+    def test_incremental_batch_directions_reset_to_latest_on_each_preview(self):
+        page, errors = self.app()
+        page.locator('#nav-tasks').click()
+        page.evaluate("""() => {
+          const api=window.pywebview.api,invoke=api.invoke;
+          window.starts=[];
+          api.invoke=async(action,payload)=>{
+            if(action==='choose_incremental')return {result:{token:'batch',name:'我的归档',updated_at:'2026-12-10',
+              count:71,batch:12,choices:[
+                {direction:'before',added:7,changed:2,legacy:true,remote:false},
+                {direction:'after',added:11,changed:1,legacy:false,remote:true},
+                {direction:'both',added:18,changed:3,legacy:true,remote:true}
+              ]}};
+            if(action==='start_incremental'){
+              window.starts.push(payload);
+              return {result:{job:'batch-update'}};
+            }
+            return invoke(action,payload);
+          };
+        }""")
+        dialog = page.get_by_role('dialog', name='增量更新', exact=True)
+        options = dialog.get_by_role('group', name='补充范围', exact=True)
+        latest = options.get_by_role('button', name='补最新的 11 条', exact=True)
+        for button,changed,legacy,remote in [('两边都补 18 条',3,1,1), ('补更早的 7 条',2,1,0), (None,1,0,1)]:
+            page.get_by_role('button', name='增量', exact=True).click()
+            expect(dialog.get_by_text('12 个会话中有 1 个可更新', exact=True)).to_be_visible()
+            expect(latest).to_have_attribute('aria-pressed', 'true')
+            if button:
+                selected = options.get_by_role('button', name=button, exact=True)
+                selected.click()
+                expect(selected).to_have_attribute('aria-pressed', 'true')
+                expect(latest).to_have_attribute('aria-pressed', 'false')
+            expect(dialog.get_by_text(f'12 个会话中有 {changed} 个可更新', exact=True)).to_be_visible()
+            expect(dialog.get_by_text('请确认账号和会话内容无误')).to_have_count(legacy)
+            expect(dialog.get_by_text('允许联网补充')).to_have_count(remote)
+            dialog.get_by_role('button', name='开始更新', exact=True).click()
+            expect(dialog).to_be_hidden()
+        self.assertEqual(page.evaluate('window.starts'),
+                         [dict(token='batch', direction=d) for d in ('both','before','after')])
+        self.assertEqual(errors, [])
+
+    def test_incremental_legacy_earlier_only_and_error_contrast_in_both_themes(self):
+        page, errors = self.app()
+        page.locator('#nav-tasks').click()
+        page.evaluate("""() => {
+          const api=window.pywebview.api,invoke=api.invoke;
+          window.starts=[];
+          api.invoke=async(action,payload)=>{
+            if(action==='choose_incremental')return {result:{token:'old',name:'旧记录',updated_at:'2026-12-10',
+              count:12,batch:0,choices:[{direction:'before',added:6,changed:1,remote:false,legacy:true}]}};
+            if(action==='start_incremental'){
+              window.starts.push(payload);
+              return {error:'快照已变化，请重新核对'};
+            }
+            return invoke(action,payload);
+          };
+        }""")
+        dialog = page.get_by_role('dialog', name='增量更新', exact=True)
+        colors = []
+        for dark in (False, True):
+            if dark:
+                page.get_by_title('切换亮暗', exact=True).click()
+                page.wait_for_function("document.documentElement.classList.contains('dark')")
+            page.get_by_role('button', name='增量', exact=True).click()
+            expect(dialog.get_by_text('补更早的 6 条', exact=True)).to_be_visible()
+            expect(dialog.get_by_text('请确认账号和会话内容无误')).to_be_visible()
+            expect(dialog.get_by_role('group', name='补充范围', exact=True)).to_have_count(0)
+            dialog.get_by_role('button', name='开始更新', exact=True).click()
+            alert = dialog.get_by_role('alert')
+            expect(alert).to_have_text('快照已变化，请重新核对')
+            color = alert.evaluate("""el=>{
+              const ctx=document.createElement('canvas').getContext('2d');
+              ctx.fillStyle=getComputedStyle(el).color;ctx.fillRect(0,0,1,1);
+              return [...ctx.getImageData(0,0,1,1).data].slice(0,3);
+            }""")
+            self.assertGreater(color[0], max(color[1:])+25)
+            colors.append(color)
+            dialog.get_by_role('button', name='取消', exact=True).click()
+            expect(dialog).to_be_hidden()
+        self.assertGreater(sum(colors[1]), sum(colors[0]))
+        self.assertEqual(page.evaluate('window.starts'), [dict(token='old', direction='before')]*2)
+        self.assertEqual(errors, [])
+
+    def test_incremental_disconnected_does_not_open_folder_picker(self):
+        page, errors = self.app()
+        page.locator('#nav-tasks').click()
+        page.evaluate("""() => {
+          const api=window.pywebview.api, invoke=api.invoke;
+          api.invoke=async(action,payload)=>{
+            const response=await invoke(action,payload);
+            if(action==='state')response.result.library=null;
+            return response;
+          };
+        }""")
+        page.wait_for_function('() => window.__wce.state.library===null',timeout=6000)
+        page.get_by_role('button', name='增量', exact=True).click()
+        expect(page.locator('[data-qce-toaster]').get_by_text('请先连接原账号或打开聊天备份')).to_be_visible()
+        expect(page.get_by_role('dialog', name='增量更新', exact=True)).to_have_count(0)
+        self.assertNotIn('choose_incremental', page.evaluate('window.__calls'))
+        self.assertEqual(errors, [])
+
     def test_task_multiselect_exits_when_no_removable_records_remain(self):
         finished = dict(id='finished', kind='export', category='sessions', title='已完成任务', status='completed')
         running = dict(id='running', kind='export', category='sessions', title='进行中的任务', status='running')
@@ -1030,6 +1255,27 @@ class Release125UiTests(unittest.TestCase):
         self.assertEqual((payload['archiveZip'], payload['archiveEncrypt']), (True, True))
         self.assertEqual(errors, [])
 
+    def test_sticker_refresh_keeps_only_chosen_categories(self):
+        page, errors = self.app()
+        page.evaluate("""() => {
+          const invoke = window.pywebview.api.invoke;
+          window.pywebview.api.invoke = async (action, payload) => {
+            const response = await invoke(action, payload);
+            if (action === 'state') response.result.library.assets_revision = window.__snapshot;
+            if (action === 'account_assets') response.result.groups.push({id:'second',name:'专辑',count:1});
+            return response;
+          };
+        }""")
+        page.locator('#nav-stickers').click()
+        page.locator('.sticker-category-grid button').filter(has_text='合成表情').click()
+        page.evaluate("window.__snapshot='updated'")
+        page.wait_for_function("()=>window.__wce.state.library.assets_revision==='updated'")
+        page.get_by_role('button', name='导出所选分类', exact=True).click()
+        page.wait_for_function("()=>window.__assetPayloads.length===1")
+        payload = page.evaluate("window.__assetPayloads[0]")
+        self.assertEqual((payload['groups'],payload['assetsRevision']),(['second'],'updated'))
+        self.assertEqual(errors, [])
+
     def test_account_more_settings_remember_on_escape_and_export_from_both_pages(self):
         page, errors = self.app()
         for kind, export_label in [('stickers', '导出所选分类'), ('moments', '导出所选朋友圈')]:
@@ -1207,29 +1453,35 @@ class Release125UiTests(unittest.TestCase):
           await frame();
           const dialog = document.querySelector('.update-dialog[data-state="open"]');
           const overlay = document.querySelector('.moect-centered-overlay[data-state="open"]');
-          const blur = document.querySelector('#moect-dialog-background-blur feFlood');
           const surface = dialog.querySelector('.moect-dialog-surface');
           const header = dialog.querySelector('.online-dialog-header');
           const title = header.querySelector('h2');
           const track = (element, property) => element.getAnimations().find(a => a.transitionProperty === property);
-          const start = [track(dialog, 'scale'), track(surface, 'scale'), track(header, 'opacity'),
-            track(overlay, 'opacity'), track(blur, 'flood-opacity')];
+          const transitions = () => [track(dialog, 'scale'), track(dialog, 'clip-path'),
+            track(surface, 'scale'), track(surface, 'opacity'), track(header, 'opacity'), track(overlay, 'opacity')];
+          const start = transitions();
           const sample = (tracks, time) => {
             for (const animation of tracks) {
               animation.pause();
               animation.currentTime = time;
             }
             const {x, y} = title.getBoundingClientRect();
+            const plate = surface.getBoundingClientRect(), panel = dialog.getBoundingClientRect();
             return {
               position: [x, y],
               scale: parseFloat(getComputedStyle(dialog).scale),
-              surface: parseFloat(getComputedStyle(surface).scale),
+              surface: plate.width / panel.width,
+              center: [plate.x + plate.width/2, plate.y + plate.height/2],
+              clipped: !dialog.contains(document.elementFromPoint(panel.x+30, panel.y+30)),
+              glass: Number(getComputedStyle(surface).opacity),
               text: Number(getComputedStyle(header).opacity),
               shade: Number(getComputedStyle(overlay).opacity),
-              blur: Number(getComputedStyle(blur).floodOpacity)
+              blur: getComputedStyle(overlay).backdropFilter,
+              layoutWidth: surface.offsetWidth
             };
           };
-          const early = sample(start, 145), rebound = sample(start, 220), settling = sample(start, 390);
+          const seed = sample(start, 0), expanding = sample(start, 100), early = sample(start, 145);
+          const rebound = sample(start, 220), settling = sample(start, 390);
           for (const animation of start) animation.finish();
           await frame();
           const {x, y} = title.getBoundingClientRect();
@@ -1237,20 +1489,68 @@ class Release125UiTests(unittest.TestCase):
           dialog.querySelector('button[aria-label="关闭"]').click();
           await frame();
           await frame();
-          const end = [track(dialog, 'scale'), track(surface, 'scale'), track(header, 'opacity'),
-            track(overlay, 'opacity'), track(blur, 'flood-opacity')];
-          return {early, rebound, background, settling, settledPosition: [x, y], closing: sample(end, 95)};
+          const end = transitions();
+          return {seed, expanding, early, rebound, background, settling, settledPosition: [x, y],
+            closing: sample(end, 95), retreat: sample(end, 155)};
         }""")
         self.assertEqual(result['background'], 'rgba(0, 0, 0, 0)')
+        self.assertAlmostEqual(result['seed']['glass'], .78, delta=.01)
+        self.assertTrue(result['expanding']['clipped'])
+        self.assertGreater(result['expanding']['text'], 0)
+        self.assertFalse(result['settling']['clipped'])
+        for step in ('seed', 'expanding', 'early', 'rebound', 'closing', 'retreat'):
+            for a,b in zip(result[step]['center'], result['settling']['center']):
+                self.assertAlmostEqual(a, b, delta=.1)
         early = result['early']
         self.assertTrue(0.91 < early['scale'] < 1)
         self.assertTrue(early['surface'] < 1 and 0.3 < early['text'] < 0.85)
         self.assertGreater(result['rebound']['scale'], 1)
+        self.assertTrue(1.02 < result['rebound']['surface'] < 1.04)
+        self.assertEqual(result['retreat']['text'], 0)
+        self.assertTrue(0 < result['retreat']['glass'] < result['closing']['glass'])
+        self.assertTrue(0 < result['retreat']['surface'] < result['closing']['surface'] < 1)
         self.assertEqual(result['settling']['scale'], 1)
         self.assertEqual(result['settling']['position'], result['settledPosition'])
         for step in (early, result['closing']):
             self.assertTrue(0 < step['shade'] < 1)
-            self.assertAlmostEqual(step['shade'], step['blur'], delta=0.02)
+            self.assertEqual(step['blur'], 'blur(8px)')
+            self.assertEqual(step['layoutWidth'], result['settling']['layoutWidth'])
+        self.assertEqual(errors, [])
+
+    def test_centered_dialog_escape_reverses_from_partial_size(self):
+        page, errors = self.app()
+        page.emulate_media(reduced_motion='no-preference')
+        page.evaluate("document.documentElement.classList.add('dark')")
+        trigger = page.locator('.sidebar-actions').get_by_role('button', name='检查更新', exact=True)
+        state, partial, start, closing = trigger.evaluate("""async button => {
+          const frame = () => new Promise(requestAnimationFrame);
+          button.click();
+          await frame();
+          await frame();
+          const dialog = document.querySelector('.update-dialog[data-state="open"]');
+          const glass = dialog.querySelector('.moect-dialog-surface');
+          const widthAt = time => {
+            for (const animation of dialog.getAnimations({subtree:true})) {
+              if (!animation.transitionProperty) continue;
+              animation.pause();
+              animation.currentTime = time;
+            }
+            const {width} = glass.getBoundingClientRect();
+            return width / dialog.offsetWidth;
+          };
+          const partial = widthAt(110);
+          document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}));
+          await frame();
+          return [dialog.dataset.state, partial, widthAt(0), widthAt(120)];
+        }""")
+        self.assertEqual(state, 'closed')
+        self.assertTrue(0 < closing < partial < .9)
+        self.assertAlmostEqual(partial, start, delta=.002)
+        expect(page.locator('.moect-centered-overlay')).to_have_count(0)
+        expect(page.locator('.update-dialog')).to_have_count(0)
+        expect(page.locator('#root')).to_have_css('filter', 'none')
+        trigger.click()
+        expect(page.get_by_role('dialog', name='软件更新')).to_be_visible()
         self.assertEqual(errors, [])
 
     def test_connection_dialog_scrolls_accounts_and_keeps_actions_visible(self):
@@ -1599,6 +1899,19 @@ class Release125UiTests(unittest.TestCase):
         self.assertEqual(page.get_by_role('button', name='重试读取', exact=True).count(), 0)
         self.assertEqual(errors, [])
 
+    def test_fast_resource_tasks_notify_once_with_the_correct_category(self):
+        old = dict(id='old',kind='refresh_assets',title='上次刷新',status='completed')
+        page, errors = self.app(tasks=[old])
+        cards = page.locator('[data-qce-toaster] .toast-glass')
+        for name, status, text in [('favorites','completed','收藏快照已更新'),
+                                   ('stickers','completed','所选表情资源已处理'),
+                                   ('other','failed','刷新测试失败')]:
+            page.evaluate("""task => window.__fixtureTasks.unshift(task)""",
+                          dict(id=name,kind='refresh_assets',category=name,title='刷新',status=status,detail=text))
+            expect(cards.filter(has_text=text)).to_have_count(1)
+        expect(cards.filter(has_text='表情包和朋友圈快照已更新')).to_have_count(0)
+        self.assertEqual(errors, [])
+
     def test_image_recovery_action_refreshes_preview_without_another_process_scan(self):
         page, errors = self.app()
         page.evaluate('''() => {
@@ -1740,6 +2053,7 @@ class Release125UiTests(unittest.TestCase):
               return {result:{url:full, notice:''}};
             }
             const response = await invoke(action, payload);
+            if (action === 'state') response.result.library.assets_revision = 'test-snapshot';
             if (action === 'account_assets' && payload.kind === 'moments') {
               response.result.posts = [{
                 id: 'synthetic-photos', author: 'synthetic', create_time: 1800000000,
@@ -1749,8 +2063,9 @@ class Release125UiTests(unittest.TestCase):
             }
             return response;
           };
-          window.__wce.setTab('moments');
         }""", [thumbnail, full])
+        page.wait_for_function("()=>window.__wce.state.library.assets_revision==='test-snapshot'")
+        page.locator('#nav-moments').click()
 
         feed = page.locator('.moments-preview-grid')
         second = feed.get_by_role('button', name='放大朋友圈图片 2', exact=True)
@@ -1763,7 +2078,7 @@ class Release125UiTests(unittest.TestCase):
         expect(dialog.get_by_role('status')).to_have_text('正在读取本机高清图…')
         page.wait_for_function('() => typeof window.__showFullMoment === "function"')
         self.assertEqual(page.evaluate('window.__momentImageRequests'), [
-            {'kind':'moment_image', 'row':'100', 'index':3, 'key':'second'},
+            {'kind':'moment_image', 'assetsRevision':'test-snapshot', 'row':'100', 'index':3, 'key':'second'},
         ])
         page.evaluate('window.__showFullMoment()')
         expect(image).to_have_attribute('src', full)
@@ -1923,7 +2238,7 @@ class Release125UiTests(unittest.TestCase):
         cleared=page.evaluate('window.__previewFilters.at(-1)')
         self.assertEqual(cleared['startTime'],0)
         self.assertEqual(cleared['query'],'保留筛选')
-        self.assertLess(abs(cleared['endTime']-page.evaluate('Date.now()')),5000)
+        self.assertEqual(cleared['endTime'],0)
         self.assertEqual(page.get_by_text('微信归档已就绪',exact=True).count(),0)
         self.assertEqual(errors,[])
 
