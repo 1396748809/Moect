@@ -1,0 +1,16 @@
+# 统一按 LF 存储；Windows 上工作区也保持 LF，避免每次编辑都把整份文件算作改动
+* text=auto eol=lf
+
+# 二进制文件不做换行转换
+*.exe   binary
+*.dll   binary
+*.otf   binary
+*.ttf   binary
+*.ico   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.zip   binary
+*.db    binary
