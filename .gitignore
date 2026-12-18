@@ -29,3 +29,7 @@ signing-key.pem
 *private*.pem
 publisher-state/
 /ui-publisher/
+
+# Optional wxkit sidecar binary (MIT, fetched, never committed)
+tools/wxkit.exe
+tools/wxkit

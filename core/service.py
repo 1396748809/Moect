@@ -32,6 +32,7 @@ from .archive_packaging import archive_files, public_options, update_options, ex
 from .diagnostics import ConnectionProblem, environment
 from .streaming import run_export_workers
 from . import storage
+from . import ask as ask_sidecar
 from wx4 import WECHAT_TIME_ZONE
 from wx4.forward import build_forward
 
@@ -1522,6 +1523,8 @@ class Service:
                   'notice_read':lambda:self.online.notice_read(payload),
                   'online_image':lambda:self.online.image(payload),
                   'update_download':self.online.download_update,
+                  'ask_status':lambda:ask_sidecar.status(self,payload.get('data_dir')),
+                  'ask':lambda:ask_sidecar.search(self,payload.get('query'),payload.get('limit'),payload.get('data_dir')),
                   'settings':lambda:self.settings(payload)}
         if action not in handlers: raise ValueError('不支持的操作')
         return handlers[action]()
