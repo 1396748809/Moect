@@ -24,7 +24,7 @@ def wait_for_parent(pid):
     handle=kernel.OpenProcess(0x100000,False,pid)
     if not handle:
         if ctypes.get_last_error()==87:return
-        raise ValueError('无法确认旧程序已经退出，请关闭 Moect 后重新更新。')
+        raise ValueError('无法确认旧程序已经退出，请关闭 Your 档案 后重新更新。')
     try:
         if kernel.WaitForSingleObject(handle,90000)!=0:raise ValueError('旧程序尚未退出，已停止更新。')
     finally:kernel.CloseHandle(handle)
@@ -68,5 +68,5 @@ if __name__=='__main__':
     except Exception as error:
         # Only operational failure text; never include signed content or tokens.
         message=str(error) if isinstance(error,(ValueError,PermissionError)) else '更新未完成，请保留旧程序并重试，或使用完整安装包修复。'
-        ctypes.windll.user32.MessageBoxW(None,message,'Moect 更新',0x10)
+        ctypes.windll.user32.MessageBoxW(None,message,'Your 档案 更新',0x10)
         sys.exit(1)

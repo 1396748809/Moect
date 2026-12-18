@@ -59,12 +59,12 @@ export function McpTutorial({open,onOpenChange}:{open:boolean;onOpenChange:(open
           <div className="mx-auto max-w-[780px]">
             <div className="tutorial-hero">
               <Dialog.Title ref={title} tabIndex={-1}>{titleText}</Dialog.Title>
-              <Dialog.Description>让你的 AI 助手读取 Moect 的本地聊天快照，直接查询和总结聊天内容。</Dialog.Description>
+              <Dialog.Description>让你的 AI 助手读取 Your 档案 的本地聊天快照，直接查询和总结聊天内容。</Dialog.Description>
             </div>
             <ol className="list-decimal space-y-4 pl-6 text-[13px] leading-relaxed marker:font-semibold marker:text-primary">
               <li>
-                <h3 className="mb-1 text-sm font-semibold">在 Moect 准备聊天记录</h3>
-                <p className="text-muted-foreground">连接微信并等整理完成，或打开已有备份。想读取更新的消息时，回到 Moect 点「重新连接并整理」。</p>
+                <h3 className="mb-1 text-sm font-semibold">在 Your 档案 准备聊天记录</h3>
+                <p className="text-muted-foreground">连接微信并等整理完成，或打开已有备份。想读取更新的消息时，回到 Your 档案 点「重新连接并整理」。</p>
               </li>
               <li>
                 <h3 className="mb-1 text-sm font-semibold">在 AI 客户端添加 MCP</h3>

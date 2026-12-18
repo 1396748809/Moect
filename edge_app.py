@@ -161,7 +161,7 @@ def main():
     service=Service(BASE/'ui',args.data_dir)
     if args.demo:service.demo()
     api=Api(service)
-    window=webview.create_window('Moect · 聊天记录归档',(UI/'index.html').as_uri(),
+    window=webview.create_window('Your 档案 · 聊天记录归档',(UI/'index.html').as_uri(),
         js_api=api,width=DEFAULT_SIZE[0],height=DEFAULT_SIZE[1],min_size=MIN_SIZE,frameless=True,
         easy_drag=False,shadow=True,background_color=service.appearance()['background'])
     api._window=window
@@ -185,12 +185,12 @@ def main():
             raise
         service.shutdown()
         ctypes.windll.user32.MessageBoxW(None,
-            '无法加载 Moect 的界面组件 Python.Runtime.dll。\n\n'
+            '无法加载 Your 档案 的界面组件 Python.Runtime.dll。\n\n'
             '如果使用便携版，请右键官方下载的 ZIP，打开「属性」。如果有「解除锁定」，勾选并应用后，'
             '再完整解压到一个新文件夹。也可以试试安装版。\n\n'
             '如果仍无法启动，请检查 _internal\\pythonnet\\runtime\\Python.Runtime.dll 是否存在，'
             '并在反馈时附上 Windows 版本和安装版或便携版。',
-            'Moect 启动失败', 0x10)
+            'Your 档案 启动失败', 0x10)
         return 1
     return 0
 

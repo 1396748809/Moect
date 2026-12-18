@@ -23,7 +23,7 @@ version_file=root/'version_info.txt'
 info=VSVersionInfo(ffi=FixedFileInfo(filevers=version,prodvers=version,mask=0x3f,flags=0,
     OS=0x40004,fileType=1,subtype=0,date=(0,0)),kids=[
     StringFileInfo([StringTable('080404b0',[
-        StringStruct('FileDescription','Moect'),StringStruct('ProductName','Moect'),
+        StringStruct('FileDescription','Your 档案'),StringStruct('ProductName','Your 档案'),
         StringStruct('FileVersion',VERSION),StringStruct('ProductVersion',VERSION),
         StringStruct('InternalName','Moect'),StringStruct('OriginalFilename','Moect.exe')])]),
     VarFileInfo([VarStruct('Translation',[0x0804,1200])])])

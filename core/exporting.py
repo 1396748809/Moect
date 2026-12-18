@@ -355,7 +355,7 @@ def export_index(folder, records, demo=False,theme=None, *, directory=False, fai
         target=quote(paths[0],safe='/')
         # Replace before paint, with a no-JS refresh and blocked-navigation link.
         content=('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
-                 '<title>'+html.escape(records[0]['name'])+' · Moect</title>'
+                 '<title>'+html.escape(records[0]['name'])+' · Your 档案</title>'
                  '<meta http-equiv="refresh" content="0;url='+html.escape(target,quote=True)+'">'
                  '<script>location.replace('+json.dumps(target).replace('<','\\u003c')+');</script>'
                  '<a href="'+html.escape(target,quote=True)+'">打开聊天记录</a></html>')
