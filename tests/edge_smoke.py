@@ -34,7 +34,7 @@ def run(window,api,directory):
         stream.Dispose()
     try:
         check('ready','window.__ready===true')
-        check('font-ready',"document.fonts.check('400 14px \"WCE HarmonyOS Sans\"')")
+        check('font-ready',"document.fonts.check('400 14px \"WCE Sans\"')")
         capture('01-overview')
         check('maximize',"(document.querySelector('[aria-label=最大化]').click(),true)")
         check('maximized',"!!document.querySelector('[aria-label=还原]')")

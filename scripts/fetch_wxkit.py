@@ -26,8 +26,10 @@ TARGET = TOOLS / "wxkit.exe"
 VERSION = "0.10.0"
 ASSET = "wxkit-x86_64-windows.zip"
 URL = "https://github.com/liusheng22/wxkit/releases/download/v%s/%s" % (VERSION, ASSET)
-# Pinned from the v0.10.0 release's SHA256SUMS, verified when first installed.
+# Pinned from the v0.10.0 release's SHA256SUMS: this is the archive hash.
 EXPECTED_SHA256 = "a91d2c60b39eace0361fb2f40db9e02216374d69d78f183c8f46753d74ae5aef"
+# The unpacked wxkit.exe hash, used when checking an existing install.
+EXPECTED_EXE_SHA256 = "d240072817ec4837a1878a8d3ef5b58bfa0835dc7f1980f15e9cd8b90479209d"
 
 
 def sha256(data):
@@ -62,7 +64,12 @@ def main():
         digest = sha256(TARGET.read_bytes())
         print("already present: %s" % TARGET)
         print("  %.2f MB  sha256 %s" % (TARGET.stat().st_size / 1024 / 1024, digest))
-        if args.check:
+        if digest != EXPECTED_EXE_SHA256:
+            print("  expected %s" % EXPECTED_EXE_SHA256)
+            if args.check:
+                raise SystemExit("校验失败：现有 wxkit.exe 与预期不一致，可用 --force 重新下载。")
+            print("  注意：与预期不一致，建议 --force 重新下载。")
+        else:
             print("  ok")
         return 0
 

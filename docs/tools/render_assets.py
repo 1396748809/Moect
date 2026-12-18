@@ -99,7 +99,7 @@ def fixtures(raw):
 
 def layout(kind):
     common='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><style>
-    @font-face{font-family:Harmony;src:url('/frontend/fonts/HarmonyOS_Sans_SC_Regular.ttf')}
+    @font-face{font-family:Harmony;src:url('/frontend/fonts/NotoSansSC-Regular.otf')}
     *{box-sizing:border-box}body{margin:0;font-family:Harmony,'Microsoft YaHei',sans-serif;color:#272238}
     .art{width:1600px;height:760px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 85% 30%,#e3dbff 0,transparent 62%),radial-gradient(ellipse at 5% 100%,#e7e3fa,transparent 60%),#faf9fd;border:1px solid #e8e3f2;border-radius:28px}
     .art:before{content:'';position:absolute;inset:0;opacity:.19;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.23' filter='url(%23n)'/%3E%3C/svg%3E")}
