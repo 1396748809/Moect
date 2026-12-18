@@ -6,6 +6,13 @@ $compiler = Join-Path $env:LOCALAPPDATA 'Programs\InnoSetup\ISCC.exe'
 if (-not (Test-Path -LiteralPath $compiler)) {
     $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
 }
+if (-not (Test-Path -LiteralPath $compiler)) {
+    # winget 装的是 Programs\Inno Setup 6，与上面两处都不一样
+    $compiler = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'
+}
+if (-not (Test-Path -LiteralPath $compiler)) {
+    $compiler = Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'
+}
 if (-not (Test-Path -LiteralPath $compiler)) { throw 'Install Inno Setup 6.5+ first.' }
 $exe = Join-Path $project 'dist\YourArchive\YourArchive.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw 'Run python scripts/build.py first.' }

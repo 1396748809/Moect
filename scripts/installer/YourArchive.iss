@@ -70,11 +70,11 @@ Filename: "{app}\YourArchive.exe"; Description: "启动 YourArchive"; Flags: now
 const
   DRIVE_FIXED = 3;
 
-function GetDriveType(lpRootPathName: PChar): UINT;
+function GetDriveType(lpRootPathName: String): UINT;
   external 'GetDriveTypeW@kernel32.dll stdcall';
 
-; Prefer a fixed disk that is not the system drive, so the program and its
-; caches do not fill C:. Machines with only C: keep the per-user default.
+// Prefer a fixed disk that is not the system drive, so the program and its
+// caches do not fill C:. Machines with only C: keep the per-user default.
 function CanWrite(Root: String): Boolean;
 var
   Probe: String;
