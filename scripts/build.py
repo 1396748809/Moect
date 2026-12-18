@@ -84,5 +84,14 @@ subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','--con
 destination=root/'dist'/FOLDER_NAME
 for name, directory in [(UPDATER_NAME,'updater'),(MCP_NAME,'mcp')]:
     shutil.copy2(root/'build-support'/directory/name,destination/name)
+# Optional local search sidecar: a separate MIT executable that the app
+# invokes by path. Absent here, the search page reports it is missing and
+# every other feature still works.
+wxkit=root/'tools'/'wxkit.exe'
+if wxkit.is_file():
+    shutil.copy2(wxkit,destination/'wxkit.exe')
+    print('bundled wxkit.exe (%d MB)'%(wxkit.stat().st_size//1024//1024))
+else:
+    print('warning: tools/wxkit.exe missing, local search will be unavailable')
 managed=sorted(p.relative_to(destination).as_posix() for p in destination.rglob('*') if p.is_file() and p.name!='program-files.json')
 (destination/'program-files.json').write_text(json.dumps({'version':VERSION,'files':managed},ensure_ascii=False,indent=2),encoding='utf-8')

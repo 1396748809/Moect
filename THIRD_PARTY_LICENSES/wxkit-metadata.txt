@@ -1,0 +1,12 @@
+﻿wxkit (optional local search sidecar)
+Version : 0.10.0
+Upstream: https://github.com/liusheng22/wxkit
+Licence : MIT (see wxkit-LICENSE.txt)
+Binary  : wxkit.exe, SHA-256 d240072817ec4837a1878a8d3ef5b58bfa0835dc7f1980f15e9cd8b90479209d
+
+Distributed as a separate executable and invoked by path. It is not linked
+into this program and no wxkit source is compiled here, so the two keep
+their own licences: this application stays GPL-3.0, wxkit stays MIT.
+
+If wxkit.exe is absent the search feature simply reports that it is missing;
+every other function works normally.

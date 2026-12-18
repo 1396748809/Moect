@@ -1,0 +1,13 @@
+Noto Sans SC
+Regular and Medium are bundled as unmodified original OTF files.
+
+Regular SHA-256: faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9
+Medium SHA-256: 7633f5a016d4dd95e685a69633d818aabc4644c4b08e26bd35b1b30c45ed5dda
+
+Upstream: https://github.com/notofonts/noto-cjk
+Licence : SIL Open Font License 1.1 (see Noto-Sans-SC-LICENSE.txt)
+Glyphs  : 31036 each
+
+Copyright 2014-2021 Adobe (http://www.adobe.com/),
+with Reserved Font Name 'Source'.
+Copyright 2014-2021 Google Inc.

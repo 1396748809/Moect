@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -114,6 +115,87 @@ def _stamp(value):
         return ''
 
 
+KEY_SYNCED = set()
+
+
+def _moect_keys_path(service):
+    """Where Moect keeps the SQLCipher keys it already extracted."""
+    library = getattr(service, 'library', None) or {}
+    root = library.get('root')
+    if root:
+        candidate = Path(root).parent / 'keys.json'
+        if candidate.is_file():
+            return candidate
+    storage_root = getattr(service, 'storage_root', None)
+    if storage_root:
+        archives = Path(storage_root) / 'archives'
+        if archives.is_dir():
+            for candidate in sorted(archives.glob('*/keys.json')):
+                if candidate.is_file():
+                    return candidate
+    return None
+
+
+def ensure_keys(binary, data_dir, service, timeout=180):
+    """Let wxkit read the databases by handing it Moect's credentials.
+
+    Moect extracts the SQLCipher keys itself when an account is connected.
+    wxkit keeps a key store of its own, so without this it reports
+    first_time_no_keys and every query returns nothing. The handover goes
+    through a temporary TSV that is removed as soon as the sync finishes.
+    """
+    marker = (str(binary), str(data_dir))
+    if marker in KEY_SYNCED:
+        return
+
+    try:
+        rows = run(binary, ['keys', 'status', '--wechat-data-dir', str(data_dir),
+                            '--no-interactive', '--json'], timeout=60)
+    except ValueError:
+        return
+    if any(isinstance(row, dict) and row.get('status') == 'valid' for row in rows or []):
+        KEY_SYNCED.add(marker)
+        return
+
+    source = _moect_keys_path(service)
+    if not source:
+        return
+    try:
+        credentials = json.loads(source.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return
+    if not isinstance(credentials, dict):
+        return
+
+    lines = []
+    for name, value in credentials.items():
+        if not isinstance(value, dict):
+            continue
+        key = value.get('enc_key')
+        if not isinstance(key, str) or len(key) != 64:
+            continue
+        lines.append('%s\traw\t%s' % (str(name).replace('\\', '/'), key))
+    if not lines:
+        return
+
+    handle = tempfile.NamedTemporaryFile(
+        'w', encoding='utf-8', newline='\n', suffix='.tsv', delete=False)
+    try:
+        handle.write('\n'.join(lines) + '\n')
+        handle.close()
+        run(binary, ['keys', 'sync', '--from', handle.name,
+                     '--wechat-data-dir', str(data_dir),
+                     '--no-interactive', '--json'], timeout=timeout)
+        KEY_SYNCED.add(marker)
+    except ValueError:
+        pass
+    finally:
+        try:
+            os.unlink(handle.name)
+        except OSError:
+            pass
+
+
 def search(service, query, limit=20, data_dir=None, exe=None):
     """Full-text search over local messages. Returns a UI-ready dict."""
     query = (query or '').strip()
@@ -134,6 +216,7 @@ def search(service, query, limit=20, data_dir=None, exe=None):
     root = resolve_data_dir(service, data_dir)
     if not root:
         raise ValueError('没有找到微信数据目录，请先在设置里连接账号。')
+    ensure_keys(binary, root, service)
 
     args = ['messages', 'search', query,
             '--wechat-data-dir', str(root),
@@ -178,6 +261,7 @@ def status(service, data_dir=None, exe=None):
     if not root:
         return {'available': False, 'reason': '没有找到微信数据目录',
                 'path': str(binary)}
+    ensure_keys(binary, root, service)
     try:
         data = run(binary, ['status', '--wechat-data-dir', str(root),
                             '--no-interactive', '--json'], timeout=60)
