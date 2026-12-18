@@ -1,4 +1,4 @@
-VERSION = '1.5.0'
+VERSION = '1.6.0'
 # Change only when a redesigned guide needs to be shown again.
 TUTORIAL_REVISION = '1.3.0'
 # 品牌名：改这里会同时影响导出物元信息、md/txt 文件头、目录页署名与默认导出目录。

@@ -13,7 +13,7 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineUrlRequestInterceptor, QWebEnginePage, QWebEngineSettings, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from core.paths import record_install_location
-from core.service import Service
+from core.service import Service, check_request_size
 from core.version import SOURCE_URLS
 from core.window_chrome import configure_frame, native_message
 from core.window_state import DEFAULT_SIZE, MIN_SIZE
@@ -66,8 +66,7 @@ class Bridge(QObject):
             data=json.loads(raw); request_id=str(data['id'])[:80]
             action=data['action']; payload=data.get('payload') or {}
             if not isinstance(payload,dict): raise ValueError('请求无效')
-            bounded = {k: v for k, v in payload.items() if k != 'sessions'} if action == 'export' else payload
-            if len(json.dumps(bounded)) > 100000: raise ValueError('请求过大')
+            check_request_size(action, payload)
             if action.startswith('window_'):
                 if action=='window_drag':self.window.windowHandle().startSystemMove()
                 elif action=='window_resize':
@@ -193,7 +192,11 @@ def main():
     # on any drive can be found without guessing.
     record_install_location()
     app.setApplicationName('YourArchive'); app.setOrganizationName('Moect')
-    service=Service(BASE/'ui',root=args.data_dir)
+    try:
+        service=Service(BASE/'ui', root=args.data_dir, desktop=True)
+    except OSError as exc:
+        QMessageBox.critical(None, 'YourArchive 启动失败', str(exc))
+        return 1
     if args.demo: service.demo()
     window=Window(service); window.show()
     if args.smoke:

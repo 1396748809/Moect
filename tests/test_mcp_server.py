@@ -41,8 +41,17 @@ class McpServerTests(unittest.IsolatedAsyncioTestCase):
         contents=self.config.read_bytes()
         async with self.connect() as client:
             tools=(await client.list_tools()).tools
-            self.assertEqual({tool.name for tool in tools},{'list_conversations','read_messages'})
-            self.assertTrue(all(tool.annotations.readOnlyHint and not tool.annotations.openWorldHint for tool in tools))
+            # 本分支在会话与消息之外还提供了账号概览、摘要、收藏、朋友圈与待办，
+            # 导出默认关闭所以不在这一组里。
+            self.assertEqual({tool.name for tool in tools},{
+                'list_conversations','read_messages','library_info','session_summary',
+                'list_favorites','list_moments','list_action_candidates',
+                'update_action_status','action_summary'})
+            # 待办与导出会写本机状态，其余是纯读；没有一个工具会访问外部世界。
+            writes={'list_action_candidates','update_action_status'}
+            for tool in tools:
+                self.assertEqual(tool.annotations.readOnlyHint, tool.name not in writes, tool.name)
+                self.assertFalse(tool.annotations.openWorldHint, tool.name)
 
             listing=await client.call_tool('list_conversations',{'query':'测试群'})
             self.assertFalse(listing.isError,listing)

@@ -81,8 +81,21 @@ class FavoriteTests(unittest.TestCase):
         self.assertEqual([x['id'] for x in catalog.items({'favoriteType':'14','query':'发言人'})],['4'])
         self.assertEqual([x['id'] for x in catalog.items({'ids':['6']})],[])
         self.assertEqual([x['id'] for x in catalog.items({'_start':1800000001,'_end':1800000001})],['2'])
-        out,result=self.export(exclude_ids=['1'])
+        out,result=self.export(exclude_ids=['1'],selectedCount=95)
         self.assertEqual(result['count'],95);self.assertEqual(len(list((out/'Markdown').glob('*.md'))),95)
+
+    def test_search_progress_uses_confirmed_selection_without_a_second_search(self):
+        progress=[]
+        with patch.object(FavoriteCatalog,'count',side_effect=AssertionError('duplicate scan')):
+            export_favorites(self.archive,self.library,dict(query='批量文本',selectedCount=90),self.root,
+                             ASSETS,lambda n,total:progress.append((n,total)),lambda:None,lambda _:None)
+        self.assertIn((45,90),progress)
+        self.assertEqual(progress[-1],(90,90))
+
+    def test_changed_selection_cannot_publish_a_partial_favorite_archive(self):
+        with self.assertRaisesRegex(ValueError,'收藏列表已变化'):
+            self.export(ids=['1','6'],selectedCount=2)
+        self.assertFalse((self.root/'export/index.html').exists())
 
     def test_export_verifies_opaque_cache_hash_and_exports_image_voice_note_and_record_without_secrets(self):
         database=Path(self.library['root'])/'favorite/favorite.db'

@@ -312,7 +312,9 @@ def create_server(data_dir: Path, allowed_sessions: frozenset[str] = frozenset()
     def _action_store():
         return action_store.ActionStore(action_store.default_path())
 
-    @server.tool(annotations=READ_ONLY)
+    # refresh=True 会把扫出来的候选写进本机待办清单，所以它不是只读工具，
+    # 尽管函数名看起来像一次查询。
+    @server.tool(annotations=WRITE)
     def list_action_candidates(hours: Annotated[int, Field(ge=1, le=720)] = 24,
                                limit: PageSize = 20,
                                scope: str = 'group',

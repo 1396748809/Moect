@@ -1,12 +1,12 @@
-# Moect 1.4.1 · Mac 本地备份预览版
+# Moect 2.0.0 · Mac 本地备份预览版
 
 适用于搭载 Apple Silicon（M 系列芯片）、运行 macOS 14 或更高版本的 Mac。
 
-1. 从 [发布页](https://github.com/mofan6/Moect/releases/tag/v1.4.1) 下载 `Moect-1.4.1-macOS-arm64.zip`，在访达中解压，把 `Moect.app` 拖到「应用程序」。
+1. 从 [发布页](https://github.com/mofan6/Moect/releases/tag/v2.0.0) 下载 `Moect-2.0.0-macOS-arm64.zip`，在访达中解压，把 `Moect.app` 拖到「应用程序」。
 2. 打开 Moect，点「打开备份」选择已有备份，也可以先点「体验演示」。
 3. 选择会话，点「预览」或「导出」。导出后可以在「任务」中找到文件。
 
-首版仅用 GitHub Actions 的 Apple Silicon 环境和演示数据做过简单测试，尚未用真实备份验证。应用使用临时签名，没有 Developer ID 签名或 Apple 公证，macOS 可能会提示无法验证开发者。
+本版仅用 GitHub Actions 的 Apple Silicon 环境和演示数据做过简单测试，尚未用真实备份验证。应用使用临时签名，没有 Developer ID 签名或 Apple 公证，macOS 可能会提示无法验证开发者。
 
 ## 能打开什么
 
@@ -31,8 +31,8 @@ Mac 版暂时不能直接连接正在运行的微信，也不支持加密的 iPh
 - 备份数据库按只读方式打开。为避免数据变化，导出时不要同步或覆盖这份备份。
 - 默认导出到 `~/Documents/Moect/exports`。设置和缓存默认在 `~/Library/Application Support/Moect`。启用压缩包密码记忆时使用 macOS 登录钥匙串保护本地保存的密码。
 - 首次读取受保护的文件夹时，macOS 可能要求授权。若没有权限，可以改用你有权读取的本地备份副本。
-- 公告、部分头像和可联网补充的资源可能产生网络请求。Mac 版已停用 Windows 安装包更新。
+- 公告、部分头像和可联网补充的资源可能产生网络请求。点击左下角的「检查更新」可查询 GitHub 最新正式版，发现新版后可前往发布页手动下载。
 - MCP 为可选的本地只读接口。在「设置 → 使用帮助 → MCP接口教程」可复制本机配置。接入在线模型前，请确认允许客户端把所读的聊天内容发给模型服务。
 - Mac 和 Windows 共用界面与导出代码。Mac 的操作和支持范围以本文件为准。
 
-如需自行构建，请下载 [本版本的 Mac 源码](https://github.com/mofan6/Moect/tree/881538b70d21b29ca1ce2549594577ff17662b81)，按其中的 `Mac使用说明.md` 操作。
+如需自行构建，请下载 [本版本的 Mac 源码](https://github.com/mofan6/Moect/tree/e11939d282c5918ebcad9982ef668742f4158a34)，按其中的 `Mac使用说明.md` 操作。
