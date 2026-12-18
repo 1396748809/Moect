@@ -15,6 +15,7 @@ export function AboutPage({version,onSource}:{version:string;onSource:(name:stri
         <section className="settings-card about-projects space-y-4">
           <h3 className="text-base font-semibold">项目与链接</h3>
           <div className="about-links">{[['project','本项目源码'],['upstream','上游项目'],['article','微信文章 MCP'],['sonora','微信提示音'],['wechat','WeChatMsg']].map(([name,label])=><Button key={name} variant="outline" className="rounded-xl justify-between gap-2" onClick={()=>onSource(name)}>{label}<ExternalLink className="w-3.5 h-3.5 shrink-0"/></Button>)}</div>
+          <p className="text-xs text-muted-foreground">QQ 群：1136429729 —— 在 QQ 里按群号搜索加入，反馈问题与获取更新。</p>
         </section>
         <section className="settings-card space-y-4">
           <h3 className="text-base font-semibold">数据与隐私</h3>

@@ -114,6 +114,14 @@ python scripts/build.py
 
 [构建指南](docs/build.md) · [贡献指南](.github/CONTRIBUTING.md)
 
+## 交流与反馈
+
+- **QQ 群：1136429729** —— 用户交流、问题反馈、版本通知。在 QQ 里按群号搜索即可加入。
+- 提交问题请附：Windows 版本、微信版本、卡在哪一步的截图。
+- 也可以在 [Issues](https://github.com/bruee-lab/YourArchive/issues) 反馈。
+
+> 与本工具的处理边界一致：本群只讨论**本人**账号的记录导出，不承接他人账号。
+
 ## 许可证
 
 本项目按 [GPL-3.0](LICENSE) 发布。Moect 是独立社区项目，与微信、腾讯及相关开源项目不存在官方隶属关系。[原始著作权声明](THIRD_PARTY_LICENSES/Moect-NOTICES.txt) · [第三方许可证](THIRD_PARTY_LICENSES)
