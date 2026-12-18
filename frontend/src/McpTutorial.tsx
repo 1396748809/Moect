@@ -22,7 +22,7 @@ function McpConfigExample(){
     return ()=>{active=false}
   },[])
 
-  const json=JSON.stringify({mcpServers:{moect:config??example}},null,2)
+  const json=JSON.stringify({mcpServers:{yourarchive:config??example}},null,2)
   const copy=async()=>{
     try{
       await navigator.clipboard.writeText(json)
@@ -68,7 +68,7 @@ export function McpTutorial({open,onOpenChange}:{open:boolean;onOpenChange:(open
               </li>
               <li>
                 <h3 className="mb-1 text-sm font-semibold">在 AI 客户端添加 MCP</h3>
-                <p className="text-muted-foreground">在客户端的 MCP 设置里添加服务 <code>moect</code>，连接方式选本地标准输入输出（stdio）。支持 JSON 配置的客户端可用下方配置。若客户端要求分开填写，把 <code>command</code> 填到命令栏，再把 <code>args</code> 里的参数按顺序逐个添加。</p>
+                <p className="text-muted-foreground">在客户端的 MCP 设置里添加服务 <code>yourarchive</code>，连接方式选本地标准输入输出（stdio）。支持 JSON 配置的客户端可用下方配置。若客户端要求分开填写，把 <code>command</code> 填到命令栏，再把 <code>args</code> 里的参数按顺序逐个添加。</p>
                 <McpConfigExample/>
               </li>
               <li>

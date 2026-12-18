@@ -54,7 +54,7 @@ export function useHiddenSessions(state:Visibility|null, disabled:boolean,
       <DialogContent frosted triggerShape={shape} className="max-w-md w-[calc(100%_-_2rem)] max-h-[calc(100vh_-_2rem)]" scrollAreaClassName="p-6 space-y-4">
         <DialogTitle>隐藏会话</DialogTitle>
         <DialogDescription className="text-[14px] leading-relaxed text-foreground/80">
-          选中的会话将从 Moect 的会话列表中隐藏，重启软件或更新快照后也不会显示。聊天记录和已导出的文件都会保留。
+          选中的会话将从 YourArchive 的会话列表中隐藏，重启软件或更新快照后也不会显示。聊天记录和已导出的文件都会保留。
         </DialogDescription>
         <p className="text-[14px] leading-relaxed text-foreground/80">
           需要恢复时，打开「设置 → 数据来源 → 隐藏列表」，勾选会话后点击「恢复所选」。
