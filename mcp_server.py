@@ -243,6 +243,44 @@ def create_server(data_dir: Path, allowed_sessions: frozenset[str] = frozenset()
         result['next_offset'] = offset + len(result['items']) if offset + len(result['items']) < (result.get('count') or 0) else None
         return result
 
+    @server.tool(annotations=READ_ONLY)
+    def list_moments(limit: PageSize = 20, start: DateFilter | None = None,
+                     end: DateFilter | None = None) -> dict:
+        """读取本机缓存里「我」发的朋友圈，按时间从新到旧。
+
+        只覆盖电脑上刷到过并缓存下来的部分；没刷过的动态不在本机，读不到。
+        媒体只返回数量，不返回下载地址和密钥。日期解释与 read_messages 一致。
+        """
+        from core.account_assets import MomentsCatalog
+        first, last = timestamp(start), timestamp(end, end=True)
+        if first is not None and last is not None and first > last:
+            raise ToolError('开始时间不能晚于结束时间。')
+        posts = []
+        with open_snapshot(config) as (library, _):
+            profile = library.get('profile') or {}
+            owner = profile.get('wxid') or library.get('wxid') or ''
+            if not owner:
+                raise ToolError('无法确定当前账号，请先在 YourArchive 重新连接微信。')
+            catalog = MomentsCatalog(library, owner, scope='self')
+            for post in catalog.posts(start=first, end=last):
+                media = post.get('media') or []
+                posts.append({
+                    'id': post.get('id'),
+                    'time': display_time(post.get('create_time')),
+                    'text': (post.get('text') or '')[:600],
+                    'likes': len(post.get('likes') or []),
+                    'comments': len(post.get('comments') or []),
+                    'media_count': len(media),
+                    'has_video': any(item.get('kind') == 'video' for item in media),
+                    'title': post.get('title') or '',
+                    'location': post.get('location') or '',
+                    'status': post.get('status') or '',
+                })
+                if len(posts) >= limit:
+                    break
+        return {'posts': posts, 'returned': len(posts), 'limit': limit,
+                'scope': 'self', 'notice': '仅包含本机已缓存的动态。'}
+
     return server
 
 
