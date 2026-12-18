@@ -1,7 +1,3 @@
 {
-  "endpoint": "https://updates.motanseat.asia/channel/stable.json",
-  "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAtvBWvEcExaMU9feI9z+3sjXabnCpmiaXCGgZ+EZaQh4=\n-----END PUBLIC KEY-----",
-  "hosts": [
-    "updates.motanseat.asia"
-  ]
+  "_note": "本分支未自建发布渠道，自动更新检查已停用。原配置指向上游 updates.motanseat.asia，会让用户装成上游 Moect 版本。自建签名清单后再填回 endpoint / public_key / hosts。"
 }
