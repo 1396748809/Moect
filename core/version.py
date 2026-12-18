@@ -14,6 +14,9 @@ FOLDER_NAME = 'YourArchive'
 # 改名前的程序名。更新器靠它认出老版本目录，老用户才能升级到新版，
 # 因此不要删除，除非确认没有旧安装在外面。
 LEGACY_EXE_NAMES = ('Moect.exe',)
+# 改名前导出的归档里，manifest 的 application 写的是旧品牌名。
+# 增量更新要认得出这些老档案，否则改名之前导的东西全都用不了。
+LEGACY_APP_NAMES = ('Moect',)
 PROJECT_URL = 'https://github.com/mofan6/Moect'
 # 本仓库：客户手里这份程序对应的源码在这里。GPL-3.0 第 6 条要求分发时
 # 能取得「对应源码」，指向上游是不够的——上游没有我们的改动。

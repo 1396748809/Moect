@@ -14,7 +14,7 @@ from urllib.parse import quote
 from .export_options import export_preferences, is_system_message
 from .incremental_source import SourceCheck, valid_time
 from .paths import is_link, is_link_stat
-from .version import APP_NAME
+from .version import APP_NAME, LEGACY_APP_NAMES
 
 MARK = b'\n<!-- Moect-HTML-1 '
 GROUP = re.compile(r'update-[0-9a-f]{32}')
@@ -81,7 +81,7 @@ def read_index(raw):
         raise ValueError('请选择 Moect 导出的 HTML 会话或批量归档文件夹。')
     try:
         manifest = json.JSONDecoder().raw_decode(page.split(b'const manifest=', 1)[1].decode('utf8'))[0]
-        if (manifest['application'] != APP_NAME or not isinstance(manifest['session'], str)
+        if (manifest['application'] not in (APP_NAME, *LEGACY_APP_NAMES) or not isinstance(manifest['session'], str)
                 or not isinstance(manifest['filters'].get('query',''), str)
                 or not isinstance(manifest['resource_summary'], dict) or 'theme' not in manifest
                 or not isinstance(manifest['name'], str) or not isinstance(manifest['exported_at'], str)
