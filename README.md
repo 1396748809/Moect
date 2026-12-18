@@ -95,9 +95,23 @@ args = ["<repo>/scripts/mcp_launcher.mjs"]
 
 按 GPL-3.0，`LICENSE`、`THIRD_PARTY_LICENSES/` 与源码里的著作权声明全部保留。**上游的预编译包与本分支不通用**，请勿混装。
 
-## 快速开始
+## 下载
 
-**预编译安装包尚未发布。** 现在要用请从源码构建。
+最新版在 [Releases](https://github.com/bruee-lab/YourArchive/releases/latest)。
+
+| 包 | 适合 |
+| --- | --- |
+| `YourArchive-*-Setup-x64.exe` | 普通使用，双击安装 |
+| `YourArchive-*-Windows-x64.zip` | 免安装，解压即用 |
+| `YourArchive-*-Source.zip` | 对应的源码 |
+
+需要 Windows 10 1809 或更新、64 位。缺少 WebView2 时安装包会自动准备（这一步需要联网）。
+
+装好后：打开并登录电脑微信 → 启动 YourArchive → 点「连接微信」。
+
+也可以先打开已有的解密备份，或用虚构的演示数据体验界面。
+
+## 从源码构建
 
 ```powershell
 python -m venv .venv
@@ -113,15 +127,11 @@ python scripts/build.py
 
 装好后：打开并登录电脑微信 → 启动 YourArchive → 点「连接微信」。
 
-也可以先打开已有备份，或用虚构的演示数据体验界面。
-
 ## 还没做的
 
 写在这里，免得有人以为已经能用：
 
-- **待办卡的界面**：目前只能通过 MCP 使用，桌面上没有卡片列表和筛选
 - **定时日报**：还没有每天定时跑一遍的能力
-- **预编译包**：尚未发布，只能从源码构建
 - **macOS / Linux**：不做
 
 ## 合规与风险
