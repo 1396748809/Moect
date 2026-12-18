@@ -4,7 +4,7 @@ Moect 的 MCP 接口让 Agent 分页读取本地聊天快照，无需先导出�
 
 ## 接入客户端
 
-带 MCP 的 Windows 构建会在 `Moect.exe` 同一目录提供 `MoectMCP.exe`。使用支持 `mcpServers` 配置的客户端时，填入实际路径。
+Windows 版的 `MoectMCP.exe` 和 `Moect.exe` 共用同目录的 `_internal` 文件夹。请保留完整目录，在支持 `mcpServers` 配置的客户端里填入 `MoectMCP.exe` 的实际路径。
 
 ```json
 {

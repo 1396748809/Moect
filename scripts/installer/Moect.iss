@@ -1,6 +1,6 @@
 ; Build with scripts/installer/build.ps1 after python scripts/build.py.
 #ifndef AppVersion
-  #define AppVersion "1.4.1"
+  #define AppVersion "2.0.0"
 #endif
 
 [Setup]
@@ -58,6 +58,8 @@ Source: "..\..\build-support\MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 
 [InstallDelete]
 Type: files; Name: "{app}\修复说明.md"
+; Obsolete pywebview HTTPS dependency shipped in 1.4.1.
+Type: files; Name: "{app}\_internal\cryptography\hazmat\bindings\_rust.pyd"; Check: FileExists(ExpandConstant('{app}\Moect.exe'))
 
 [Icons]
 Name: "{userdesktop}\Moect"; Filename: "{app}\Moect.exe"; WorkingDir: "{app}"; Tasks: desktopicon

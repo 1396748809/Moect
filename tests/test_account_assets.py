@@ -219,6 +219,32 @@ class AccountAssetTests(unittest.TestCase):
         self.assertIsNotNone(result)
         with Image.open(io.BytesIO(result)) as image:self.assertGreaterEqual(image.n_frames,3)
 
+    def test_only_media_refresh_preserves_resource_requests_and_stale_jobs_never_queue(self):
+        service=Service(ASSETS,self.root/'state')
+        self.addCleanup(service.shutdown)
+        service.library=self.library
+        payload={'kind':'stickers','assetsRevision':service.state()['library']['assets_revision']}
+        self.library['media_revision']='recovered'
+        self.assertTrue(service.account_assets(payload)['total'])
+
+        def replace_snapshot(library):
+            service.library=dict(library,assets_revision='updated')
+            return 0
+
+        with patch('core.service.storage.source_database_bytes',side_effect=replace_snapshot):
+            with self.assertRaisesRegex(ValueError,'快照已更换'):
+                service.export_account(payload)
+        for action in (service.account_assets,service.refresh_assets,service.favorite_preview,service.preview_media):
+            with self.subTest(action=action.__name__), self.assertRaisesRegex(ValueError,'快照已更换'):
+                action(dict(payload,id='1',kind='moment_image'))
+        payload['assetsRevision']=service.state()['library']['assets_revision']
+        with service.lock:
+            service._invalidate_connections()
+        for kind in ('favorites','moments','stickers'):
+            with self.assertRaisesRegex(ValueError,'账号'):
+                service.export_account(dict(payload,kind=kind))
+        self.assertEqual(service.state()['tasks'],[])
+
     def test_bridge_export_job_opens_correct_collection_and_invalid_groups_clean_staging(self):
         service=Service(ASSETS,self.root/'state');service.library=self.library;service.config['export_dir']=str(self.root/'exports')
         try:
@@ -230,6 +256,30 @@ class AccountAssetTests(unittest.TestCase):
             self.assertIn('我的朋友圈',service.task_folder(first['job']).name)
             self.assertFalse(list((self.root/'exports').glob('.partial_*')))
         finally:service.shutdown()
+
+    def test_cancel_queued_account_work_allows_immediate_retry_before_worker_runs(self):
+        service=Service(ASSETS,self.root/'queue-state')
+        self.addCleanup(service.shutdown)
+        service.library=service.config['library']=self.library
+        service.accounts['test']={'dir_name':'synthetic'}
+        with patch.object(service.pool,'submit') as submit:
+            for kind,title in [('favorites','刷新收藏资源快照'),('stickers','缓存所选表情资源')]:
+                job_id=service.refresh_assets({'kind':kind})['job']
+                saved=json.loads(service.config_path.read_text('utf8'))['tasks'][-1]
+                self.assertEqual((saved['title'],saved['category']),(title,kind))
+                service.cancel(job_id)
+                self.assertEqual(service.state()['tasks'][0]['status'],'cancelled')
+            service.cancel(service.recover_images()['job'])
+            service.cancel(service.connect('test')['job'])
+            service.refresh_assets()
+            service.demo()
+        saved=json.loads(service.config_path.read_text('utf8'))['tasks']
+        self.assertEqual([t['status'] for t in saved],['cancelled']*5)
+        with patch.object(service,'save') as save:
+            for call in submit.call_args_list:
+                run,job,_=call.args
+                run(job,lambda:self.fail('Cancelled task started'))
+            save.assert_not_called()
 
     def test_refresh_cancelled_by_logout_cannot_restore_library(self):
         service=Service(ASSETS,self.root/'refresh-state');service.library=service.config['library']=self.library
