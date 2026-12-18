@@ -50,6 +50,8 @@ def spare_drive():
     system drive is not eaten by exports and snapshots. Machines with only
     C: fall through to the old location.
     """
+    if os.name != 'nt':
+        return None
     system=os.environ.get('SystemDrive','C:').rstrip('\\').upper()
     for letter in 'DEFG':
         drive=letter+':'
@@ -76,6 +78,12 @@ def new_folder_name():
 
 
 def _local_app_dir():
+    # macOS has no LOCALAPPDATA and no drive letters; without this the
+    # fallback would put user data in the system temp folder.
+    if sys.platform == 'darwin':
+        return Path.home()/'Library'/'Application Support'
+    if os.name != 'nt':
+        return Path(os.environ.get('XDG_DATA_HOME') or (Path.home()/'.local'/'share'))
     return Path(os.environ.get('LOCALAPPDATA',tempfile.gettempdir()))
 
 
