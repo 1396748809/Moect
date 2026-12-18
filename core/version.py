@@ -17,7 +17,7 @@ LEGACY_EXE_NAMES = ('Moect.exe',)
 PROJECT_URL = 'https://github.com/mofan6/Moect'
 # 本仓库：客户手里这份程序对应的源码在这里。GPL-3.0 第 6 条要求分发时
 # 能取得「对应源码」，指向上游是不够的——上游没有我们的改动。
-FORK_URL = 'https://github.com/bruee-lab/Moect'
+FORK_URL = 'https://github.com/bruee-lab/YourArchive'
 SOURCE_URLS = {
     'author':'https://github.com/mofan6',
     'article':'https://github.com/mofan6/wechat-article-mcp',
