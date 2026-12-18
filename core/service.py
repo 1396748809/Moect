@@ -1507,6 +1507,55 @@ class Service:
                     raise ValueError('教程显示记录未能保存，请检查软件数据目录的写入权限。') from None
             return {'seen':target[kind]==TUTORIAL_REVISION}
 
+    def _action_store(self):
+        from .action_store import ActionStore, default_path
+        return ActionStore(default_path())
+
+    def actions_list(self, payload):
+        store = self._action_store()
+        status = str(payload.get('status') or 'all')
+        try:
+            limit = max(1, min(int(payload.get('limit') or 200), 500))
+        except (TypeError, ValueError):
+            raise ValueError('条数无效') from None
+        return {'items': store.list(status, limit), 'summary': store.summary()}
+
+    def actions_update(self, payload):
+        key = str(payload.get('key') or '')
+        status = str(payload.get('status') or '')
+        if not key:
+            raise ValueError('缺少条目')
+        store = self._action_store()
+        try:
+            record = store.set_status(key, status, payload.get('note'))
+        except KeyError:
+            raise ValueError('没有这条候选') from None
+        return {'item': record, 'summary': store.summary()}
+
+    def actions_scan(self, payload):
+        from .action_scan import scan
+        try:
+            hours = max(1, min(int(payload.get('hours') or 48), 720))
+            max_chats = max(1, min(int(payload.get('max_chats') or 40), 200))
+        except (TypeError, ValueError):
+            raise ValueError('扫描参数无效') from None
+        scope = str(payload.get('scope') or 'group')
+        if scope not in ('group', 'private', 'all'):
+            raise ValueError('扫描范围无效')
+        store = self._action_store()
+        with self.read_archive() as archive:
+            rows = archive.sessions()
+            if scope == 'group':
+                rows = [row for row in rows if row.get('category') == 'group']
+            elif scope == 'private':
+                rows = [row for row in rows if row.get('category') != 'group']
+            rows.sort(key=lambda row: row.get('last_time') or 0, reverse=True)
+            rows = rows[:max_chats]
+            candidates, total = scan(archive, rows, hours=hours, limit=200)
+        added = store.upsert(candidates)
+        return {'added': added, 'raw_hits': total, 'scanned_chats': len(rows),
+                'summary': store.summary()}
+
     def call(self, action, payload):
         handlers={'state':self.state, 'demo':self.demo, 'return_from_demo':self.return_from_demo,'detect':self.detect,
                   'task_session_progress':lambda:self.task_session_progress(payload),
@@ -1539,6 +1588,9 @@ class Service:
                   'update_download':self.online.download_update,
                   'ask_status':lambda:ask_sidecar.status(self,payload.get('data_dir')),
                   'ask':lambda:ask_sidecar.search(self,payload.get('query'),payload.get('limit'),payload.get('data_dir')),
+                  'actions_list':lambda:self.actions_list(payload),
+                  'actions_update':lambda:self.actions_update(payload),
+                  'actions_scan':lambda:self.actions_scan(payload),
                   'settings':lambda:self.settings(payload)}
         if action not in handlers: raise ValueError('不支持的操作')
         return handlers[action]()
