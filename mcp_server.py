@@ -178,6 +178,71 @@ def create_server(data_dir: Path, allowed_sessions: frozenset[str] = frozenset()
             next_cursor = urlsafe_b64encode(json.dumps([scope, *oldest]).encode()).decode('ascii')
         return {'session_id': session_id, 'messages': list(reversed(messages)), 'next_cursor': next_cursor}
 
+    @server.tool(annotations=READ_ONLY)
+    def library_info() -> dict:
+        """当前连接的账号、快照位置和会话数量。
+
+        在开始任何其它查询前先调用一次，确认读到的是哪个账号的档案。
+        """
+        with open_snapshot(config) as (library, archive):
+            profile = archive.profile()
+            session_count = len(archive.sessions())
+        return {
+            'name': profile.get('name'),
+            'wxid': profile.get('wxid'),
+            'alias': profile.get('alias'),
+            'snapshot_root': library.get('root'),
+            'sessions': session_count,
+            'imported_at': library.get('imported_at'),
+        }
+
+    @server.tool(annotations=READ_ONLY)
+    def session_summary(session_id: Annotated[str, Field(min_length=1, max_length=256)],
+                        start: DateFilter | None = None, end: DateFilter | None = None) -> dict:
+        """一条会话在指定时间段内的消息条数与时间范围。
+
+        用来判断值不值得整段读取：先用它看规模，再决定 read_messages 翻多少页。
+        日期解释与 read_messages 一致。
+        """
+        if allowed_sessions and session_id not in allowed_sessions:
+            raise ToolError('该会话未授权给这个 MCP 客户端。')
+        first, last = timestamp(start), timestamp(end, end=True)
+        if first is not None and last is not None and first > last:
+            raise ToolError('开始时间不能晚于结束时间。')
+        options = {'start': first, 'end': last, 'query': ''}
+        with open_snapshot(config) as (_, archive):
+            if not archive.data.has_messages(session_id):
+                raise ToolError('会话不存在，请先用 list_conversations 确认 ID。')
+            matched = archive.message_count(session_id, options, lambda: None)
+            total = archive.message_count(session_id, {'start': None, 'end': None, 'query': ''},
+                                          lambda: None)
+            head = archive.page(session_id, options, before=None, limit=1)
+        newest = head['messages'][0]['create_time'] if head['messages'] else None
+        return {
+            'session_id': session_id,
+            'matched': matched,
+            'total': total,
+            'filtered': matched != total,
+            'newest_at': display_time(newest),
+        }
+
+    @server.tool(annotations=READ_ONLY)
+    def list_favorites(query: SearchText = '', offset: Annotated[int, Field(ge=0)] = 0,
+                       limit: PageSize = 20) -> dict:
+        """读取本机收藏，可按标题或正文关键词筛选。
+
+        只覆盖收藏夹里已经同步到本机的条目；没有快照时 available 为 false。
+        """
+        from core.favorites import FavoriteCatalog
+        with open_snapshot(config) as (library, _):
+            catalog = FavoriteCatalog(library)
+            result = catalog.summary({'query': query, 'offset': offset})
+        items = result.get('items') or []
+        result['items'] = items[:limit]
+        result['returned'] = len(result['items'])
+        result['next_offset'] = offset + len(result['items']) if offset + len(result['items']) < (result.get('count') or 0) else None
+        return result
+
     return server
 
 
