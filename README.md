@@ -1,3 +1,14 @@
+<!-- yourarchive-fork-notice -->
+> ### 本仓库是基于 Moect 的二次开发版本（YourArchive / ya）
+>
+> - **只提供 Windows 版本。** 上游的 macOS 预览版在另一个分支，本仓库不含它。
+> - 系统要求：Windows 10 1809（64 位）或更新版本。
+> - 本分支的改动：品牌名、字体（Noto Sans SC）、数据目录、MCP 接口、待办清单。
+> - 源码：本仓库 `main` 分支。预编译包尚未发布。
+> - 原项目：[mofan6/Moect](https://github.com/mofan6/Moect)，GPL-3.0。
+>
+> 下方所有徽章、下载链接与发布记录均来自上游项目，点进去拿到的是**上游原版**，不是本分支的构建。
+
 [![Moect 会话、朋友圈与表情包，本地珍藏](docs/images/banner.png?v=5394f334b97e)](https://github.com/mofan6/Moect/releases/latest)
 
 ### 重要公告
