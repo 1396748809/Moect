@@ -7,7 +7,7 @@ import {call} from './native'
 
 const titleText='MCP接口教程'
 type LaunchConfig={command:string;args:string[]}
-const example:LaunchConfig={command:'D:/Apps/Moect/MoectMCP.exe',args:[]}
+const example:LaunchConfig={command:'D:/Apps/YourArchive/YourArchiveMCP.exe',args:[]}
 
 function McpConfigExample(){
   const [config,setConfig]=useState<LaunchConfig|null>()
@@ -43,7 +43,7 @@ function McpConfigExample(){
       </div>
     </div>
     {config!==undefined&&<pre className="select-text overflow-x-auto whitespace-pre-wrap break-all px-4 py-3 text-xs leading-relaxed"><code>{json}</code></pre>}
-    {config===null&&<p className="px-4 pb-3 text-xs text-muted-foreground">未找到本机启动程序。使用示例时，把路径换成实际的 MoectMCP.exe 路径。</p>}
+    {config===null&&<p className="px-4 pb-3 text-xs text-muted-foreground">未找到本机启动程序。使用示例时，把路径换成实际的 YourArchiveMCP.exe 路径。</p>}
   </div>
 }
 

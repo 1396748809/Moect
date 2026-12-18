@@ -20,7 +20,7 @@ from PIL import Image
 
 from .online_protocol import MAX_FEED,file_hash,timestamp,verify_feed,version,web_url
 from .paths import atomic_write_bytes
-from .version import VERSION
+from .version import VERSION, UPDATER_NAME
 from .channel_control import release_key,current_feed,require_current_release
 from .windows_version import require_windows_build
 
@@ -298,14 +298,14 @@ class OnlineChannel:
                 mode=self.install_mode();package=release['packages'][mode]
                 if version(release['version'])<=version(VERSION):raise ValueError('不能安装旧版本')
                 if self.download_path.stat().st_size!=package['size'] or file_hash(self.download_path)!=package['sha256']:raise ValueError('更新包已变化，请重新下载')
-                helper=Path(sys.executable).parent/'MoectUpdater.exe'
+                helper=Path(sys.executable).parent/UPDATER_NAME
                 if not helper.is_file():raise ValueError('更新组件缺失，请使用完整安装包修复安装。')
                 plan={'target':str(Path(sys.executable).parent.resolve()),'parent_pid':os.getpid(),'package':str(self.download_path.resolve()),'mode':mode,'envelope':self.envelope}
                 path=self.root/'apply.json';path.write_text(json.dumps(plan),encoding='utf-8')
                 # The helper reads its own bundled trust key, never a key from this plan.
                 # Run a standalone copy so Windows does not lock the helper that
                 # the new installation itself needs to replace.
-                helper_copy=self.root/'helpers'/uuid.uuid4().hex/'MoectUpdater.exe'
+                helper_copy=self.root/'helpers'/uuid.uuid4().hex/UPDATER_NAME
                 helper_copy.parent.mkdir(parents=True);shutil.copy2(helper,helper_copy)
                 self.service._updating=True
                 try:subprocess.Popen([str(helper_copy),'--plan',str(path)],creationflags=0x08000000,close_fds=True)

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 import webview
 from core.service import Service
-from core.version import SOURCE_URLS
+from core.version import SOURCE_URLS, MCP_NAME
 from core.edge_chrome import NativeFrame
 from core.paths import app_data_root
 from core.window_state import DEFAULT_SIZE,MIN_SIZE,WindowPlacement
@@ -89,7 +89,7 @@ class Api:
             elif action=='mcp_config':
                 executable=Path(sys.executable)
                 if getattr(sys,'frozen',False):
-                    command=executable.with_name('MoectMCP.exe')
+                    command=executable.with_name(MCP_NAME)
                     args=[]
                 else:
                     command=executable.with_name('python.exe')

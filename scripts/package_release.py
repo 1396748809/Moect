@@ -8,7 +8,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from core.version import VERSION  # noqa: E402
+from core.version import VERSION, EXE_NAME, FOLDER_NAME, LEGACY_EXE_NAMES  # noqa: E402
 
 PORTABLE_EXCLUDED={'使用说明.md','修复说明.md','THIRD_PARTY_NOTICES.md'}
 
@@ -19,26 +19,26 @@ def main():
     args=parser.parse_args()
     output=args.output.resolve()
     output.mkdir(parents=True,exist_ok=True)
-    runtime=ROOT/'dist/Moect'
-    if not (runtime/'Moect.exe').is_file():raise SystemExit('Build the runtime first.')
+    runtime=ROOT/'dist'/FOLDER_NAME
+    if not any((runtime/name).is_file() for name in (EXE_NAME,)+tuple(LEGACY_EXE_NAMES)):raise SystemExit('Build the runtime first.')
     if not (runtime/'_internal/THIRD_PARTY_LICENSES/Moect-NOTICES.txt').is_file():
         raise SystemExit('Rebuild the runtime with the consolidated license notices first.')
-    installer=output/f'Moect-{VERSION}-Setup-x64.exe'
+    installer=output/f'{FOLDER_NAME}-{VERSION}-Setup-x64.exe'
     if not installer.is_file():raise SystemExit('Build the installer first.')
-    portable=output/f'Moect-{VERSION}-Windows-x64.zip'
+    portable=output/f'{FOLDER_NAME}-{VERSION}-Windows-x64.zip'
     with ZipFile(portable,'w',ZIP_DEFLATED,compresslevel=6) as archive:
         for path in sorted(runtime.rglob('*')):
             if path.is_file() and path.name not in PORTABLE_EXCLUDED:
-                archive.write(path,'Moect/'+path.relative_to(runtime).as_posix())
-        archive.write(ROOT/'LICENSE','Moect/LICENSE')
+                archive.write(path,FOLDER_NAME+'/'+path.relative_to(runtime).as_posix())
+        archive.write(ROOT/'LICENSE',FOLDER_NAME+'/LICENSE')
     packages=[installer,portable]
     if not args.no_source:
-        source=output/f'Moect-{VERSION}-Source.zip'
+        source=output/f'{FOLDER_NAME}-{VERSION}-Source.zip'
         files=subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode('utf-8').split('\0')
         with ZipFile(source,'w',ZIP_DEFLATED,compresslevel=6) as archive:
             for filename in sorted(filter(None,files)):
                 path=ROOT/filename
-                if path.is_file():archive.write(path,'Moect-Source/'+filename)
+                if path.is_file():archive.write(path,FOLDER_NAME+'-Source/'+filename)
         packages.append(source)
     checksums=[]
     for path in packages:

@@ -9,7 +9,7 @@ import tempfile
 import uuid
 from pathlib import Path
 from core.online_protocol import verify_feed,file_hash,version
-from core.update_apply import unpack_portable,replace_portable,backup_program,restore_program
+from core.update_apply import unpack_portable,replace_portable,backup_program,restore_program,program_path
 from core.paths import app_data_root
 from core.channel_control import current_feed,require_current_release
 from core.windows_version import require_windows_build
@@ -60,7 +60,7 @@ def main():
         if result.returncode not in (0,3010):
             restore_program(target,recovery);raise ValueError('安装未完成，旧程序文件已恢复。')
         if result.returncode==3010:raise ValueError('更新已安装，需要重新启动 Windows 后再使用。')
-    subprocess.Popen([str(target/'Moect.exe')],cwd=target,close_fds=True)
+    subprocess.Popen([str(program_path(Path(target)))],cwd=target,close_fds=True)
 
 
 if __name__=='__main__':

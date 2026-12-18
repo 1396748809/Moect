@@ -6,6 +6,27 @@ import stat
 import zipfile
 from pathlib import PurePosixPath
 
+from .version import EXE_NAME, LEGACY_EXE_NAMES
+
+
+def program_names():
+    """Program executable names, current first, then pre-rename ones."""
+    return (EXE_NAME,) + tuple(LEGACY_EXE_NAMES)
+
+
+def has_program(names):
+    """True when any accepted executable name appears in a name list."""
+    return any(name in names for name in program_names())
+
+
+def program_path(folder):
+    """Return the executable that exists in this folder, or None."""
+    for name in program_names():
+        path = folder / name
+        if path.is_file():
+            return path
+    return None
+
 
 def relative_name(value):
     if not isinstance(value,str) or not value or '\\' in value or ':' in value:raise ValueError('更新包路径无效')
@@ -26,7 +47,7 @@ def unpack_portable(package,stage):
         if not files or len(files)>20000 or sum(i.file_size for i in files)>2*1024**3:raise ValueError('更新包文件数量或体积异常')
         names=[relative_name(info.filename) for info in files]
         prefix=names[0].split('/')[0]+'/'
-        strip=all(name.startswith(prefix) for name in names) and prefix+'Moect.exe' in names
+        strip=all(name.startswith(prefix) for name in names) and any(prefix+exe in names for exe in program_names())
         seen=set()
         for info,name in zip(files,names):
             if stat.S_ISLNK(info.external_attr>>16):raise ValueError('更新包不允许包含符号链接')
@@ -34,7 +55,7 @@ def unpack_portable(package,stage):
             if name.lower() in seen:raise ValueError('更新包包含重复文件')
             seen.add(name.lower());target=inside(stage,name);target.parent.mkdir(parents=True,exist_ok=True)
             with archive.open(info) as source,target.open('wb') as output:shutil.copyfileobj(source,output,1024*1024)
-    if not (stage/'Moect.exe').is_file() or not (stage/'_internal').is_dir():raise ValueError('更新包不是完整的 Moect 便携版')
+    if program_path(stage) is None or not (stage/'_internal').is_dir():raise ValueError('更新包不是完整的 Moect 便携版')
     return names
 
 
@@ -44,14 +65,14 @@ def managed_files(root):
     value=json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(value,dict) or not isinstance(value.get('files'),list) or len(value['files'])>20000:raise ValueError('程序文件清单无效')
     names=[relative_name(name) for name in value['files']]
-    if 'Moect.exe' not in names:raise ValueError('程序文件清单不完整')
+    if not has_program(names):raise ValueError('程序文件清单不完整')
     for name in names:inside(root,name)
     return set(names)|{'program-files.json'}
 
 
 def backup_program(target,recovery,extra=()):
     target=target.resolve()
-    if not (target/'Moect.exe').is_file() or not (target/'_internal').is_dir():raise ValueError('更新目标不是 Moect 程序目录')
+    if program_path(target) is None or not (target/'_internal').is_dir():raise ValueError('更新目标不是 Moect 程序目录')
     names=managed_files(target)|set(extra);existing=set()
     for name in names:
         source=inside(target,name)

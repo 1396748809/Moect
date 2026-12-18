@@ -19,6 +19,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from Cryptodome.PublicKey import ECC
 from core.online_protocol import file_hash,sign_feed,verify_feed,version
 from core.publisher_paths import author_root,prepare_author_root
+from core.version import FOLDER_NAME, UPDATER_NAME
 
 SOURCE=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parents[1]))
 ROOT=author_root()
@@ -96,7 +97,7 @@ def prepare_release(draft,release_version,installer=None,portable=None,notes='')
                 manifests=[n for n in archive.namelist() if n in ('program-files.json','Moect/program-files.json')]
                 if len(manifests)!=1 or json.loads(archive.read(manifests[0])).get('version')!=release_version:raise ValueError('便携包的真实版本与填写的版本不一致，或缺少程序清单。')
                 prefix=manifests[0][:-len('program-files.json')]
-                if prefix+'MoectUpdater.exe' not in archive.namelist():raise ValueError('便携包缺少更新组件')
+                if prefix+UPDATER_NAME not in archive.namelist():raise ValueError('便携包缺少更新组件')
                 embedded=json.loads(archive.read(prefix+'_internal/ui/online-config.json'))
                 if embedded.get('public_key')!=config['public_key']:raise ValueError('便携包的更新公钥与当前发布密钥不一致')
         elif os.name=='nt':
@@ -112,7 +113,7 @@ def prepare_release(draft,release_version,installer=None,portable=None,notes='')
             if not api.GetFileVersionInfoW(str(path),0,size,buffer) or not api.VerQueryValueW(buffer,'\\',ctypes.byref(pointer),ctypes.byref(length)):raise ValueError('无法读取安装包版本')
             numbers=(wt.DWORD*13).from_address(pointer.value);ms,ls=numbers[2],numbers[3]
             if (ms>>16,ms&0xffff,ls>>16)!=version(release_version):raise ValueError('安装包的真实版本与填写版本不一致')
-        sha=file_hash(path);key=f'packages/{release_version}/Moect-{release_version}-{mode}-{sha[:12]}{extension}'
+        sha=file_hash(path);key=f'packages/{release_version}/{FOLDER_NAME}-{release_version}-{mode}-{sha[:12]}{extension}'
         package={'size':path.stat().st_size,'sha256':sha}
         if path.stat().st_size>20*1024*1024:
             import hashlib
@@ -207,7 +208,7 @@ def _publish(draft,uploads=(),dry_run=False,progress=None):
             if source.stat().st_size>20*1024*1024:raise ValueError('静态资源超过分片上限')
             destination.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,destination)
         channel=public/'channel';channel.mkdir(exist_ok=True);shutil.copy2(signed,channel/'stable.json')
-        (public/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>Moect</title><p>Moect 公告与更新服务</p><a href="https://github.com/mofan6/Moect">项目主页</a>',encoding='utf-8')
+        (public/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>Your 档案</title><p>Your 档案 公告与更新服务</p><a href="https://github.com/mofan6/Moect">项目主页</a>',encoding='utf-8')
         (public/'_headers').write_text('/channel/stable.json\n  Cache-Control: no-store, max-age=0\n/*\n  X-Content-Type-Options: nosniff\n',encoding='utf-8')
         host=urlsplit(config['endpoint']).hostname
         wrangler=ROOT/'wrangler.json'

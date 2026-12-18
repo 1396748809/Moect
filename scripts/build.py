@@ -11,7 +11,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PyInstaller.utils.win32.versioninfo import VSVersionInfo,FixedFileInfo,StringFileInfo,StringTable,StringStruct,VarFileInfo,VarStruct
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root))
-from core.version import VERSION  # noqa: E402
+from core.version import VERSION, EXE_NAME, FOLDER_NAME, UPDATER_NAME, MCP_NAME  # noqa: E402
 
 app=QApplication([])
 image=QImage(256,256,QImage.Format_ARGB32);image.fill(0)
@@ -25,7 +25,7 @@ info=VSVersionInfo(ffi=FixedFileInfo(filevers=version,prodvers=version,mask=0x3f
     StringFileInfo([StringTable('080404b0',[
         StringStruct('FileDescription','Your 档案'),StringStruct('ProductName','Your 档案'),
         StringStruct('FileVersion',VERSION),StringStruct('ProductVersion',VERSION),
-        StringStruct('InternalName','Moect'),StringStruct('OriginalFilename','Moect.exe')])]),
+        StringStruct('InternalName',FOLDER_NAME),StringStruct('OriginalFilename',EXE_NAME)])]),
     VarFileInfo([VarStruct('Translation',[0x0804,1200])])])
 version_file.write_text(str(info),encoding='utf-8')
 # Dependency scanning must not pick unrelated ICU/OpenSSL DLLs from other
@@ -35,7 +35,7 @@ win=Path(env.get('SystemRoot',r'C:\Windows'))
 env['PATH']=os.pathsep.join([str(Path(sys.executable).parent),str(Path(sys.base_prefix)),
                             str(win/'System32'),str(win)])
 subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','--windowed','--onedir',
-               '--name','Moect','--icon',str(icon),
+               '--name',FOLDER_NAME,'--icon',str(icon),
                '--manifest',str(root/'scripts/windows.manifest'),
                '--version-file',str(version_file),
                '--add-data','ui-qce;ui-qce','--add-data','ui/viewer.html;ui',
@@ -70,19 +70,19 @@ subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','--win
 
 # The update helper has its own bundled trust key and runs outside the app dir.
 subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','--windowed','--onefile',
-    '--name','MoectUpdater','--icon',str(icon),'--distpath','build-support/updater',
+    '--name',UPDATER_NAME[:-4],'--icon',str(icon),'--distpath','build-support/updater',
     '--manifest',str(root/'scripts/windows.manifest'),
     '--workpath','build-support/updater-build','--specpath','build-support',
     '--add-data',str(root/'ui/online-config.json')+';ui','--exclude-module','PySide6','--exclude-module','webview',
     str(root/'updater.py')],cwd=root,env=env,check=True)
 # MCP clients need a console executable so Windows can pass stdin and stdout pipes.
 subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','--console','--onefile',
-    '--name','MoectMCP','--icon',str(icon),'--distpath','build-support/mcp',
+    '--name',MCP_NAME[:-4],'--icon',str(icon),'--distpath','build-support/mcp',
     '--workpath','build-support/mcp-build','--specpath','build-support',
     '--recursive-copy-metadata','mcp','--exclude-module','PySide6','--exclude-module','webview',
     str(root/'mcp_server.py')],cwd=root,env=env,check=True)
-destination=root/'dist/Moect'
-for name, directory in [('MoectUpdater.exe','updater'),('MoectMCP.exe','mcp')]:
+destination=root/'dist'/FOLDER_NAME
+for name, directory in [(UPDATER_NAME,'updater'),(MCP_NAME,'mcp')]:
     shutil.copy2(root/'build-support'/directory/name,destination/name)
 managed=sorted(p.relative_to(destination).as_posix() for p in destination.rglob('*') if p.is_file() and p.name!='program-files.json')
 (destination/'program-files.json').write_text(json.dumps({'version':VERSION,'files':managed},ensure_ascii=False,indent=2),encoding='utf-8')
