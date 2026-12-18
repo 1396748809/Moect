@@ -20,6 +20,7 @@ from pydantic import Field
 from typing_extensions import TypedDict
 
 from core.data import Archive
+from core.exporting import export_session as run_export, safe_name, unused_folder
 from core.paths import app_data_root
 from wx4 import WECHAT_TIME_ZONE
 
@@ -29,6 +30,31 @@ PageSize = Annotated[int, Field(ge=1, le=50)]
 DateFilter = Annotated[str, Field(max_length=40)]
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                             idempotentHint=True, openWorldHint=False)
+WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False,
+                        idempotentHint=False, openWorldHint=False)
+# HTML is deliberately absent: it needs the viewer templates, which the MCP
+# executable does not bundle. Agents want data, not a reader.
+EXPORT_FORMATS = ('md', 'json', 'jsonl', 'csv', 'txt', 'xlsx', 'sqlite')
+
+
+def _settings(config):
+    try:
+        saved = json.loads(config.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return saved if isinstance(saved, dict) else {}
+
+
+def export_allowed(config):
+    """Opt-in only: the desktop switch defaults to off."""
+    return _settings(config).get('mcp_allow_export') is True
+
+
+def export_root(config):
+    folder = _settings(config).get('export_dir')
+    if isinstance(folder, str) and folder:
+        return Path(folder)
+    return Path.home() / 'Documents' / 'YourArchive' / 'exports'
 
 
 class Conversation(TypedDict):
@@ -280,6 +306,68 @@ def create_server(data_dir: Path, allowed_sessions: frozenset[str] = frozenset()
                     break
         return {'posts': posts, 'returned': len(posts), 'limit': limit,
                 'scope': 'self', 'notice': '仅包含本机已缓存的动态。'}
+
+    if export_allowed(config):
+
+        @server.tool(annotations=WRITE)
+        def export_chat(session_id: Annotated[str, Field(min_length=1, max_length=256)],
+                        format: str = 'md', start: DateFilter | None = None,
+                        end: DateFilter | None = None) -> dict:
+            """把一条会话导出成文件，写到用户设置的导出位置。
+
+            需要在 YourArchive 的「设置 → AI 助手权限」里开启；关着的时候这个
+            工具根本不会出现。可用格式：md / json / jsonl / csv / txt / xlsx / sqlite。
+            HTML 只能从桌面程序导出，因为它需要阅读器模板。
+
+            输出目录名自动带时间戳，同名不会覆盖，重名自动加序号。
+            """
+            if format not in EXPORT_FORMATS:
+                raise ToolError('不支持的格式。可选：' + '、'.join(EXPORT_FORMATS))
+            if allowed_sessions and session_id not in allowed_sessions:
+                raise ToolError('该会话未授权给这个 MCP 客户端。')
+            first, last = timestamp(start), timestamp(end, end=True)
+            if first is not None and last is not None and first > last:
+                raise ToolError('开始时间不能晚于结束时间。')
+
+            with open_snapshot(config) as (library, archive):
+                session = next((row for row in archive.sessions()
+                                if row['username'] == session_id), None)
+                if session is None:
+                    raise ToolError('会话不存在，请先用 list_conversations 确认 ID。')
+                root = export_root(config)
+                try:
+                    root.mkdir(parents=True, exist_ok=True)
+                except OSError as error:
+                    raise ToolError('导出目录不可写：%s' % error) from error
+                stamp = datetime.now(WECHAT_TIME_ZONE).strftime('%Y%m%d-%H%M%S')
+                stem = '%s_%s_%s' % (safe_name(session['display'])[:60], format, stamp)
+                folder = unused_folder(root, stem)
+                # export_session only mkdirs the leaf it writes to, so the
+                # parent it expects has to exist already.
+                try:
+                    folder.mkdir(parents=True, exist_ok=True)
+                except OSError as error:
+                    raise ToolError('无法创建导出目录：%s' % error) from error
+                options = {'format': format, 'start': first, 'end': last,
+                           # Skip avatars and remote media: an agent wants the
+                           # data, and this keeps the write small and offline.
+                           'quick_export': True, '_theme': None, 'demo': False}
+                try:
+                    record = run_export(archive, session, options, folder, None,
+                                        lambda _count: None, lambda: None)
+                except (ValueError, sqlite3.Error) as error:
+                    raise ToolError('导出失败：%s' % error) from error
+                count = (record or {}).get('count') if isinstance(record, dict) else None
+                if isinstance(record, dict) and record.get('path'):
+                    produced = record['path']
+                elif format == 'sqlite':
+                    produced = str(folder / 'chatlog.db')
+                else:
+                    produced = str(folder)
+            return {'exported': True, 'format': format, 'session_id': session_id,
+                    'chat': session['display'], 'messages': count,
+                    'path': str(produced), 'from': start, 'to': end,
+                    'notice': '已写入用户设置的导出位置；同名不覆盖。'}
 
     return server
 

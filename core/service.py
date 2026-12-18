@@ -194,6 +194,9 @@ class Service:
         self.config['storage_limit_help_hidden']=self.config.get('storage_limit_help_hidden') is True
         self.config['moments_timeline_help_hidden']=self.config.get('moments_timeline_help_hidden') is True
         self.config['favorites_help_hidden']=self.config.get('favorites_help_hidden') is True
+        # Off unless the user turns it on: a mistaken export can write
+        # hundreds of megabytes to disk.
+        self.config['mcp_allow_export']=self.config.get('mcp_allow_export') is True
         seen=self.config.get('tutorials_seen')
         self.config['tutorials_seen']={kind:seen.get(kind,'') if isinstance(seen,dict) and isinstance(seen.get(kind),str) else ''
                                       for kind in ('app','moments','stickers','favorites')}
@@ -303,6 +306,7 @@ class Service:
                     'storage_limit_help_hidden':self.config['storage_limit_help_hidden'],
                     'moments_timeline_help_hidden':self.config['moments_timeline_help_hidden'],
                     'favorites_help_hidden':self.config['favorites_help_hidden'],
+                  'mcp_allow_export':self.config['mcp_allow_export'],
                     'library':dict(name=lib.get('profile',{}).get('name') or lib['name'],
                                    profile=lib.get('profile',{}),demo=lib.get('demo', False),
                                    live=bool(lib.get('account_dir')),assets_revision=lib.get('assets_revision',''),
@@ -1317,6 +1321,8 @@ class Service:
             raise ValueError('图片恢复提示选项无效')
         if 'moments_timeline_help_hidden' in payload and not isinstance(payload['moments_timeline_help_hidden'],bool):
             raise ValueError('公共朋友圈说明显示选项无效')
+        if 'mcp_allow_export' in payload and not isinstance(payload['mcp_allow_export'],bool):
+            raise ValueError('AI 导出权限选项无效')
         if 'favorites_help_hidden' in payload and not isinstance(payload['favorites_help_hidden'],bool):
             raise ValueError('收藏说明显示选项无效')
         with self.lock:
@@ -1331,6 +1337,7 @@ class Service:
             if 'storage_limit_help_hidden' in payload:self.config['storage_limit_help_hidden']=payload['storage_limit_help_hidden']
             if 'moments_timeline_help_hidden' in payload:self.config['moments_timeline_help_hidden']=payload['moments_timeline_help_hidden']
             if 'favorites_help_hidden' in payload:self.config['favorites_help_hidden']=payload['favorites_help_hidden']
+            if 'mcp_allow_export' in payload:self.config['mcp_allow_export']=payload['mcp_allow_export']
             try:
                 self.save()
             except BaseException:
