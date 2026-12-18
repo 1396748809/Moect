@@ -5,21 +5,21 @@
 
 [Setup]
 AppId={{7BD858AA-F92D-42B1-8460-78BE91A66316}
-AppName=Moect
+AppName=Your 档案
 AppVersion={#AppVersion}
-AppPublisher=Moect
-AppPublisherURL=https://github.com/mofan6/Moect
-AppSupportURL=https://github.com/mofan6/Moect/issues
-AppUpdatesURL=https://github.com/mofan6/Moect/releases
-DefaultDirName={localappdata}\Programs\Moect
-DefaultGroupName=Moect
+AppPublisher=Bruee Lab
+AppPublisherURL=https://github.com/bruee-lab/Moect
+AppSupportURL=https://github.com/bruee-lab/Moect/issues
+AppUpdatesURL=https://github.com/bruee-lab/Moect/releases
+DefaultDirName={code:GetDefaultDir}
+DefaultGroupName=Your 档案
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
-OutputBaseFilename=Moect-{#AppVersion}-Setup-x64
+OutputBaseFilename=YourArchive-{#AppVersion}-Setup-x64
 SetupIconFile=..\icon.ico
-UninstallDisplayIcon={app}\Moect.exe
+UninstallDisplayIcon={app}\YourArchive.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -32,27 +32,27 @@ DisableStartupPrompt=yes
 ShowLanguageDialog=no
 UsePreviousAppDir=yes
 CloseApplications=yes
-CloseApplicationsFilter=Moect.exe,MoectMCP.exe
+CloseApplicationsFilter=YourArchive.exe,YourArchiveMCP.exe
 RestartApplications=no
-SetupMutex=MoectInstaller-7BD858AA-F92D-42B1-8460-78BE91A66316
+SetupMutex=YourArchiveInstaller-7BD858AA-F92D-42B1-8460-78BE91A66316
 VersionInfoVersion={#AppVersion}
-VersionInfoProductName=Moect
-VersionInfoDescription=Moect 安装程序
+VersionInfoProductName=Your 档案
+VersionInfoDescription=Your 档案 安装程序
 
 [Languages]
 Name: "chinesesimp"; MessagesFile: "ChineseSimplified.isl"
 
 [Messages]
-WindowsVersionNotSupported=Moect 当前桌面版需要 Windows 10 1809（64 位）或更新版本。Windows 7/8 无法运行随附的 Python 3.11 和现代 WebView2，安装兼容模式或更换安装位置无法解决此问题。请在 Windows 10/11 导出后，将完整 HTML 归档复制到旧电脑阅读。
-ReadyLabel1=点击“安装”，即可在这台电脑上使用 Moect。
+WindowsVersionNotSupported=Your 档案 当前桌面版需要 Windows 10 1809（64 位）或更新版本。Windows 7/8 无法运行随附的 Python 3.11 和现代 WebView2，安装兼容模式或更换安装位置无法解决此问题。请在 Windows 10/11 导出后，将完整 HTML 归档复制到旧电脑阅读。
+ReadyLabel1=点击“安装”，即可在这台电脑上使用 Your 档案。
 ReadyLabel2a=将为当前用户安装软件，并创建开始菜单入口。桌面快捷方式按您的选择创建。已有的配置、聊天快照和导出记录会保留。
-FinishedLabel=Moect 已安装完成。
+FinishedLabel=Your 档案 已安装完成。
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "快捷方式："
 
 [Files]
-Source: "..\..\dist\Moect\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\dist\YourArchive\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\build-support\MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 
@@ -60,13 +60,48 @@ Source: "..\..\build-support\MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 Type: files; Name: "{app}\修复说明.md"
 
 [Icons]
-Name: "{userdesktop}\Moect"; Filename: "{app}\Moect.exe"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{userprograms}\Moect"; Filename: "{app}\Moect.exe"; WorkingDir: "{app}"
+Name: "{userdesktop}\Your 档案"; Filename: "{app}\YourArchive.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\Your 档案"; Filename: "{app}\YourArchive.exe"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\Moect.exe"; Description: "启动 Moect"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\YourArchive.exe"; Description: "启动 Your 档案"; Flags: nowait postinstall skipifsilent
 
 [Code]
+const
+  DRIVE_FIXED = 3;
+
+function GetDriveType(lpRootPathName: PChar): UINT;
+  external 'GetDriveTypeW@kernel32.dll stdcall';
+
+; Prefer a fixed disk that is not the system drive, so the program and its
+; caches do not fill C:. Machines with only C: keep the per-user default.
+function CanWrite(Root: String): Boolean;
+var
+  Probe: String;
+begin
+  Probe := Root + '.install-probe';
+  Result := SaveStringToFile(Probe, 'probe', False);
+  if Result then
+    DeleteFile(Probe);
+end;
+
+function GetDefaultDir(Param: String): String;
+var
+  Code: Integer;
+  Root: String;
+begin
+  for Code := Ord('D') to Ord('F') do
+  begin
+    Root := Chr(Code) + ':\';
+    if (GetDriveType(Root) = DRIVE_FIXED) and CanWrite(Root) then
+    begin
+      Result := Root + 'YourArchive';
+      Exit;
+    end;
+  end;
+  Result := ExpandConstant('{localappdata}\Programs\YourArchive');
+end;
+
 function RuntimeIn(Root: Integer): Boolean;
 var
   Version: String;

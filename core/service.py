@@ -25,7 +25,7 @@ from .avatars import AvatarStore, image_type, avatar_host, snapshot_avatar
 from .media_codec import is_flac_message
 from .resources import BatchMediaIndex
 from .version import VERSION,APP_NAME,TUTORIAL_REVISION
-from .paths import app_data_root, atomic_write_bytes
+from .paths import app_data_root, atomic_write_bytes, default_export_root
 from .export_options import export_preferences,is_system_message
 from .themes import ACCENT_IDS,palette,accent_choices
 from .archive_packaging import archive_files, public_options, update_options, export_options, package_folder, folder_sizes
@@ -124,7 +124,7 @@ class Service:
         self._maintenance=False
         self._cache_readers=0
         self._storage_timer=None
-        self.config = {'theme':'light', 'accent':'violet', 'export_dir': str(Path.home()/'Documents'/APP_NAME/'exports'),
+        self.config = {'theme':'light', 'accent':'violet', 'export_dir': str(default_export_root()),
                        'library': None, 'tasks': []}
         if self.config_path.exists():
             try:
@@ -136,7 +136,7 @@ class Service:
         if self.config.get('theme') not in ('light', 'dark'):
             self.config['theme'] = 'light'
         if not isinstance(self.config.get('export_dir'), str) or not self.config['export_dir']:
-            self.config['export_dir'] = str(Path.home()/'Documents'/APP_NAME/'exports')
+            self.config['export_dir'] = str(default_export_root())
         tasks = self.config.get('tasks')
         self.config['tasks'] = [task for task in tasks if isinstance(task, dict)
                                 and all(isinstance(task.get(key), str) for key in ('id', 'kind', 'status'))] if isinstance(tasks, list) else []
@@ -162,9 +162,16 @@ class Service:
         if not storage.valid_limit(self.config.get('storage_limit_gb')):
             self.config['storage_limit_gb'] = 0
         self._startup_storage_limit = self.config['storage_limit_gb']
-        legacy_export=str(Path.home()/'Documents'/'WeChatExporter'/'exports')
-        if os.path.normcase(os.path.normpath(self.config['export_dir']))==os.path.normcase(os.path.normpath(legacy_export)):
-            self.config['export_dir']=str(Path.home()/'Documents'/APP_NAME/'exports')
+        # Earlier releases defaulted to the Documents folder. Only a path
+        # that still equals one of those defaults moves; a folder the user
+        # picked themselves is never overridden.
+        legacy_defaults={os.path.normcase(os.path.normpath(p)) for p in (
+            str(Path.home()/'Documents'/'WeChatExporter'/'exports'),
+            str(Path.home()/'Documents'/'Moect'/'exports'),
+            str(Path.home()/'Documents'/APP_NAME/'exports'),
+        )}
+        if os.path.normcase(os.path.normpath(self.config['export_dir'])) in legacy_defaults:
+            self.config['export_dir']=str(default_export_root())
         for task in self.config['tasks']:
             if task['status'] in ('queued','running'):
                 task.update(status='interrupted', detail='上次运行已中断，请重新创建任务。')

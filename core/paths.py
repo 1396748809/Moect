@@ -29,10 +29,89 @@ def is_link_stat(info):
                                             & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0))
 
 
+def _writable(folder):
+    """True when we can actually create a file there."""
+    probe = folder/('.probe-'+uuid.uuid4().hex)
+    try:
+        folder.mkdir(parents=True,exist_ok=True)
+        probe.write_bytes(b'')
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def spare_drive():
+    """First writable drive that is not the system drive, or None.
+
+    Data and caches belong on a data disk when the machine has one, so the
+    system drive is not eaten by exports and snapshots. Machines with only
+    C: fall through to the old location.
+    """
+    system=os.environ.get('SystemDrive','C:').rstrip('\\').upper()
+    for letter in 'DEFG':
+        drive=letter+':'
+        if drive==system[:2]:continue
+        root=Path(drive+'\\')
+        try:
+            if not root.is_dir():continue
+        except OSError:
+            continue
+        if _writable(root):
+            return root
+    return None
+
+
+def default_data_root():
+    """Preferred location for data when the user has not chosen one yet."""
+    root=spare_drive()
+    return root/new_folder_name() if root else _local_app_dir()/new_folder_name()
+
+
+def new_folder_name():
+    from .version import FOLDER_NAME
+    return FOLDER_NAME
+
+
+def _local_app_dir():
+    return Path(os.environ.get('LOCALAPPDATA',tempfile.gettempdir()))
+
+
 def app_data_root():
-    local=Path(os.environ.get('LOCALAPPDATA',tempfile.gettempdir()))
-    current=local/'Moect'
+    # An explicit override always wins; used by tests and portable setups.
+    override=os.environ.get('YOURARCHIVE_HOME')
+    if override:
+        path=Path(override)
+        if _writable(path):return path
+
+    local=_local_app_dir()
+    current=local/new_folder_name()
+    renamed=local/'Moect'
     legacy=local/'WeChatExporter'
-    if (current/'config.json').is_file():return current
-    if (legacy/'config.json').is_file():return legacy
+    on_c=[folder for folder in (current,renamed,legacy) if (folder/'config.json').is_file()]
+
+    drive=spare_drive()
+    if drive:
+        migrated=drive/new_folder_name()
+        # A location that already holds settings on the data disk wins, so a
+        # finished migration is not undone by the old copy left on C:.
+        if (migrated/'config.json').is_file():return migrated
+        # Otherwise an existing install keeps using its settings where they
+        # are: moving live data behind the user's back is how people lose
+        # snapshots. scripts/migrate_data.py moves them on purpose.
+        if on_c:return on_c[0]
+        return migrated
+
+    if on_c:return on_c[0]
     return current
+
+
+def default_export_root():
+    """Where exports go before the user picks a folder.
+
+    Kept visible and easy to find: on the data disk when there is one,
+    otherwise the usual Documents folder.
+    """
+    root=spare_drive()
+    if root:return root/new_folder_name()/'exports'
+    return Path.home()/'Documents'/new_folder_name()/'exports'

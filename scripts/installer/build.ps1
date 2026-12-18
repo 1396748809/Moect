@@ -7,7 +7,7 @@ if (-not (Test-Path -LiteralPath $compiler)) {
     $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
 }
 if (-not (Test-Path -LiteralPath $compiler)) { throw 'Install Inno Setup 6.5+ first.' }
-$exe = Join-Path $project 'dist\Moect\Moect.exe'
+$exe = Join-Path $project 'dist\YourArchive\YourArchive.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw 'Run python scripts/build.py first.' }
 $version = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
 $support = Join-Path $project 'build-support'
@@ -21,5 +21,5 @@ $signature = Get-AuthenticodeSignature -LiteralPath $bootstrap
 if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
     throw 'WebView2 bootstrapper Microsoft signature verification failed.'
 }
-& $compiler "/DAppVersion=$version" "/O$output" (Join-Path $PSScriptRoot 'Moect.iss')
+& $compiler "/DAppVersion=$version" "/O$output" (Join-Path $PSScriptRoot 'YourArchive.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
