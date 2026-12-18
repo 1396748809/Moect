@@ -4,11 +4,11 @@ import {Button} from '@/components/ui/button'
 export function AboutPage({version,onSource}:{version:string;onSource:(name:string)=>void}){
   return <div className="about-page">
     <div className="page-shell about-content">
-      <header className="page-heading"><h2>关于 Your 档案</h2><span className="text-xs text-muted-foreground">版本 {version}</span></header>
+      <header className="page-heading"><h2>关于 YourArchive</h2><span className="text-xs text-muted-foreground">版本 {version}</span></header>
       <div className="about-grid">
         <section className="settings-card about-intro space-y-4">
-          <h3 className="text-base font-semibold">Your 档案</h3>
-          <p>Your 档案 将微信会话、媒体资源、合并转发与离线归档整合为本地桌面软件。</p>
+          <h3 className="text-base font-semibold">YourArchive</h3>
+          <p>YourArchive 将微信会话、媒体资源、合并转发与离线归档整合为本地桌面软件。</p>
           <p>支持 HTML / JSON / TXT / CSV / JSONL / Markdown / Excel，可选 ZIP 压缩与 AES 加密。头像和本地附件随导出保存；链接、小程序保留卡片信息。未下载或无法解密的附件会显示状态说明。</p>
           <p>面向 Windows 微信 4.x。微信更新可能影响兼容性，媒体可用性取决于本地缓存与读取凭据。</p>
         </section>
@@ -22,7 +22,7 @@ export function AboutPage({version,onSource}:{version:string;onSource:(name:stri
         </section>
         <section className="settings-card space-y-4">
           <h3 className="text-base font-semibold">字体与许可</h3>
-          <p>界面使用 HarmonyOS Sans SC（鸿蒙字体）。Copyright 2021 Huawei Device Co., Ltd.，字体按 HarmonyOS Sans Fonts License Agreement 随附。</p>
+          <p>界面使用 Noto Sans SC（思源黑体同源）。Copyright 2014-2021 Adobe 与 Google，字体按 SIL Open Font License 1.1 随附，该许可不可撤销，允许商业软件嵌入。</p>
         </section>
       </div>
     </div>

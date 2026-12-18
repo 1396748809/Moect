@@ -68,7 +68,7 @@ def run(report):
                 {'articles':False},output,base/'ui',lambda *_:None,lambda:None,lambda _:None)
             result['checks']['favorites_export']=(exported['count']==1 and (output/'index.html').is_file()
                 and len(list((output/'Markdown').glob('*.md')))==1 and (output/'builtin-faces.js').is_file())
-            result['checks']['fonts']=all(any((base/'ui-qce/assets').glob('HarmonyOS_Sans_SC_'+weight+'-*.ttf'))
+            result['checks']['fonts']=all(any((base/'ui-qce/assets').glob('NotoSansSC-'+weight+'-*.otf'))
                                         for weight in ('Regular','Medium'))
             from .game_emojis import game_image
             from wx4.game_emojis import result as game_result

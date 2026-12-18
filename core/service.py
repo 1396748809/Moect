@@ -602,7 +602,7 @@ class Service:
                     raise ConnectionProblem('所选账号目录没有可读取的微信 4.x 数据库，请检查数据位置和权限。', 'no_databases')
                 denied = sum(bool(item.get('error')) for item in ex.stats.get('scan', []))
                 if denied:
-                    raise ConnectionProblem('检测到微信，但读取微信进程被拒绝。请以与微信相同的权限运行 Your 档案。', 'process_access_denied', {'denied_processes': denied})
+                    raise ConnectionProblem('检测到微信，但读取微信进程被拒绝。请以与微信相同的权限运行 YourArchive。', 'process_access_denied', {'denied_processes': denied})
                 raise ConnectionProblem('未取得与所选数据库匹配的读取凭据。请确认登录账号与目录一致；当前微信版本也可能改变了凭据的内存布局，可导出诊断信息排查。恢复图片不会解决数据库连接问题。', 'no_matching_keys', {'database_count': len(ex.db_files)})
             destination = slot/('snapshot_'+job['id'][:12])
             self._update(job, progress=45, stage='snapshot', detail='正在创建本地聊天快照…')

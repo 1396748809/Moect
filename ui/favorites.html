@@ -259,7 +259,7 @@ function render(){
 }
 
 $('#title').textContent=data.name;
-document.title=data.name+' · Your 档案';
+document.title=data.name+' · YourArchive';
 $('#meta').textContent='导出于 '+data.exported_at.replace('T',' ');
 $('#notice').textContent=data.notice;
 for(const [id,label] of new Map(data.items.map(item=>[item.type,item.type_name]))){

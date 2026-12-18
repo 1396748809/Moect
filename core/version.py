@@ -3,9 +3,9 @@ VERSION = '1.4.1'
 TUTORIAL_REVISION = '1.3.0'
 # 品牌名：改这里会同时影响导出物元信息、md/txt 文件头、目录页署名与默认导出目录。
 # 按 GPL-3.0，下面的 PROJECT_URL / SOURCE_URLS 与 LICENSE 必须保留，不得删除。
-APP_NAME = 'Your 档案'
+APP_NAME = 'YourArchive'
 # 程序文件名集中在这里：改一处即可，别再散落到各脚本。
-# 用英文名而不是「Your 档案.exe」，中文与空格在命令行、快捷方式和
+# 用英文名而不是「YourArchive.exe」，中文与空格在命令行、快捷方式和
 # 第三方工具里都容易出问题。
 EXE_NAME = 'YourArchive.exe'
 UPDATER_NAME = 'YourArchiveUpdater.exe'

@@ -8,8 +8,8 @@ import './app-tutorial.css'
 
 const pages=[
   {label:'01 / 连接微信',title:<>先登录电脑微信<br/><em>再点“连接微信”</em></>,
-    copy:'登录你要导出的微信账号。回到 Your 档案，点右上角“连接微信”，等整理完成。',
-    note:'Your 档案 读取这台电脑上的记录。微信里刚加载了新内容，需要在 Your 档案 更新后才能看到。'},
+    copy:'登录你要导出的微信账号。回到 YourArchive，点右上角“连接微信”，等整理完成。',
+    note:'YourArchive 读取这台电脑上的记录。微信里刚加载了新内容，需要在 YourArchive 更新后才能看到。'},
   {label:'02 / 导出聊天',title:<>找到会话<br/><em>预览后再导出</em></>,
     copy:'进入“会话”，找到联系人或群聊，打开预览后点“导出”。想带上图片，就保留图片选项，关闭“快速导出”。',
     note:'需要的原图先在电脑微信确认能打开；语音先完整播放。聊天或语音没更新，就重新连接并整理。'},
@@ -17,7 +17,7 @@ const pages=[
     copy:'按右边的情况选按钮。任务完成后检查预览，确认内容正确，再导出。',
     note:'恢复图片读取不会下载未缓存的原图。按提示操作后仍失败，可到“设置”导出诊断信息。'},
   {label:'04 / 朋友圈和表情',title:<>先在微信打开<br/><em>再回来刷新资源</em></>,
-    copy:'朋友圈：在电脑微信浏览目标日期或账号主页。表情包：打开对应分类。然后回 Your 档案 点“刷新资源快照”，选内容导出。',
+    copy:'朋友圈：在电脑微信浏览目标日期或账号主页。表情包：打开对应分类。然后回 YourArchive 点“刷新资源快照”，选内容导出。',
     note:'日期只筛选本机已有的朋友圈，不会自动加载微信里的历史内容。图片打不开时，再用“恢复图片读取”。'},
   {label:'05 / 查看导出文件',title:<>到“任务”打开文件夹<br/><em>双击 index.html</em></>,
     copy:'HTML 用浏览器就能看。复制或分享时，请带上整个导出文件夹，里面还放着图片、视频等资源。',
@@ -32,10 +32,10 @@ function Scene({page}:{page:number}){
   if(page===0)return <div className="onboarding-connection">
     <section><span className="onboarding-app-icon wechat"><MessageCircle/></span><h3>电脑微信</h3><p>先登录目标账号</p><span className="onboarding-status"><CheckCircle2/>已登录</span></section>
     <ArrowRight className="onboarding-flow"/>
-    <section><span className="onboarding-app-icon"><img src="./icon.svg" alt=""/></span><h3>Your 档案</h3><p>点击右上角按钮</p><span className="onboarding-mock-button">连接微信</span></section>
+    <section><span className="onboarding-app-icon"><img src="./icon.svg" alt=""/></span><h3>YourArchive</h3><p>点击右上角按钮</p><span className="onboarding-mock-button">连接微信</span></section>
     <div className="onboarding-connect-status"><RefreshCw/>等“整理完成”后，再浏览会话</div>
   </div>
-  if(page===1)return <MockFrame title="Your 档案 · 会话预览">
+  if(page===1)return <MockFrame title="YourArchive · 会话预览">
     <div className="onboarding-chat-title"><MessageCircle/>示例群聊<span>预览</span></div>
     <div className="onboarding-chat-row"><span>甲</span><p>这是一条聊天记录。</p></div>
     <div className="onboarding-chat-row outgoing"><p>图片和语音也可以一起导出。</p><span>你</span></div>
@@ -45,7 +45,7 @@ function Scene({page}:{page:number}){
   if(page===2)return <ResourceButtonGuide kind="app"/>
   if(page===3)return <div className="onboarding-assets">
     <div><BrowseIllustration kind="moments"/><b>① 在电脑微信打开</b></div><ArrowRight className="onboarding-flow"/>
-    <div><RefreshIllustration kind="moments"/><b>② 回 Your 档案 刷新资源</b></div>
+    <div><RefreshIllustration kind="moments"/><b>② 回 YourArchive 刷新资源</b></div>
   </div>
   return <MockFrame title="任务 → 打开文件夹">
     <div className="onboarding-folder-title"><FolderOpen/>聊天记录导出</div>
@@ -62,7 +62,7 @@ export function AppTutorial({open,onClose}:{open:boolean;onClose:()=>void}){
   const go=(next:number)=>{if(next<0||next>=pages.length)return;setDirection(next>page?1:-1);setPage(next)}
   return <Dialog.Root open={open} onOpenChange={next=>{if(!next)onClose()}}><Dialog.Portal>
     <Dialog.Content className="app-onboarding" aria-describedby="onboarding-copy" onPointerDownOutside={event=>event.preventDefault()} onInteractOutside={event=>event.preventDefault()} onOpenAutoFocus={event=>{event.preventDefault();title.current?.focus()}}>
-      <header className="onboarding-topbar"><span className="onboarding-brand"><img src="./icon.svg" alt=""/>Your 档案 <small>使用教程</small></span><WindowDragRegion/><WindowControls/></header>
+      <header className="onboarding-topbar"><span className="onboarding-brand"><img src="./icon.svg" alt=""/>YourArchive <small>使用教程</small></span><WindowDragRegion/><WindowControls/></header>
       <main className="onboarding-stage"><AnimatePresence initial={false} mode="wait" custom={direction}>
         <motion.div key={page} className="onboarding-slide" custom={direction} onAnimationComplete={()=>title.current?.focus({preventScroll:true})}
           initial={reduced?{opacity:0}:{opacity:0,x:direction*32}} animate={{opacity:1,x:0}} exit={reduced?{opacity:0}:{opacity:0,x:-direction*24}} transition={{duration:reduced ? .05 : .28,ease:'easeOut'}}>

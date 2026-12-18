@@ -5,14 +5,14 @@
 
 [Setup]
 AppId={{7BD858AA-F92D-42B1-8460-78BE91A66316}
-AppName=Your 档案
+AppName=YourArchive
 AppVersion={#AppVersion}
 AppPublisher=Bruee Lab
 AppPublisherURL=https://github.com/bruee-lab/Moect
 AppSupportURL=https://github.com/bruee-lab/Moect/issues
 AppUpdatesURL=https://github.com/bruee-lab/Moect/releases
 DefaultDirName={code:GetDefaultDir}
-DefaultGroupName=Your 档案
+DefaultGroupName=YourArchive
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -36,17 +36,17 @@ CloseApplicationsFilter=YourArchive.exe,YourArchiveMCP.exe
 RestartApplications=no
 SetupMutex=YourArchiveInstaller-7BD858AA-F92D-42B1-8460-78BE91A66316
 VersionInfoVersion={#AppVersion}
-VersionInfoProductName=Your 档案
-VersionInfoDescription=Your 档案 安装程序
+VersionInfoProductName=YourArchive
+VersionInfoDescription=YourArchive 安装程序
 
 [Languages]
 Name: "chinesesimp"; MessagesFile: "ChineseSimplified.isl"
 
 [Messages]
-WindowsVersionNotSupported=Your 档案 当前桌面版需要 Windows 10 1809（64 位）或更新版本。Windows 7/8 无法运行随附的 Python 3.11 和现代 WebView2，安装兼容模式或更换安装位置无法解决此问题。请在 Windows 10/11 导出后，将完整 HTML 归档复制到旧电脑阅读。
-ReadyLabel1=点击“安装”，即可在这台电脑上使用 Your 档案。
+WindowsVersionNotSupported=YourArchive 当前桌面版需要 Windows 10 1809（64 位）或更新版本。Windows 7/8 无法运行随附的 Python 3.11 和现代 WebView2，安装兼容模式或更换安装位置无法解决此问题。请在 Windows 10/11 导出后，将完整 HTML 归档复制到旧电脑阅读。
+ReadyLabel1=点击“安装”，即可在这台电脑上使用 YourArchive。
 ReadyLabel2a=将为当前用户安装软件，并创建开始菜单入口。桌面快捷方式按您的选择创建。已有的配置、聊天快照和导出记录会保留。
-FinishedLabel=Your 档案 已安装完成。
+FinishedLabel=YourArchive 已安装完成。
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "快捷方式："
@@ -60,11 +60,11 @@ Source: "..\..\build-support\MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 Type: files; Name: "{app}\修复说明.md"
 
 [Icons]
-Name: "{userdesktop}\Your 档案"; Filename: "{app}\YourArchive.exe"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{userprograms}\Your 档案"; Filename: "{app}\YourArchive.exe"; WorkingDir: "{app}"
+Name: "{userdesktop}\YourArchive"; Filename: "{app}\YourArchive.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\YourArchive"; Filename: "{app}\YourArchive.exe"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\YourArchive.exe"; Description: "启动 Your 档案"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\YourArchive.exe"; Description: "启动 YourArchive"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const

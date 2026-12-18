@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN" class="__ARCHIVE_MODE__"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'"><title>Your 档案</title>
+<!doctype html><html lang="zh-CN" class="__ARCHIVE_MODE__"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'"><title>YourArchive</title>
 <style>
 __ARCHIVE_SHELL_CSS__
 .sticker-archive{--archive-width:950px}
@@ -57,7 +57,7 @@ __ARCHIVE_GLASS__
 <script>__INLINE_FACES__</script>
 <script>
 const data=__COLLECTION__,size=60,$=s=>document.querySelector(s),local=MoectMedia.localPath;let page=0;
-const sticker=data.category==='stickers';$('#title').textContent=data.name;document.title=data.name+' · Your 档案';$('#notice').textContent=data.notice||'';$('#notice').hidden=!data.notice;
+const sticker=data.category==='stickers';$('#title').textContent=data.name;document.title=data.name+' · YourArchive';$('#notice').textContent=data.notice||'';$('#notice').hidden=!data.notice;
 document.documentElement.classList.add(sticker?'sticker-archive':'moments-archive');
 MoectArchive.mountHeader();
 const pager=MoectArchive.mountPager({pageSize:size,label:sticker?'表情包分页':'朋友圈分页',
@@ -66,7 +66,7 @@ const summary=data.resource_summary||{};
 if(sticker){
  $('#meta').textContent=data.owner.name+' · '+data.items.length+' 张表情 · 已保存 '+(summary.available||0)+' 个资源 · 缺失 '+(summary.missing||0)+' · 跳过 '+(summary.skipped||0)+' · '+data.exported_at;
 }else{
- $('#meta').textContent=data.items.length+' 条朋友圈 · '+data.exported_at+' · Your 档案';
+ $('#meta').textContent=data.items.length+' 条朋友圈 · '+data.exported_at+' · YourArchive';
  const resources=$('#resource-summary');
  resources.hidden=false;
  resources.textContent=`已保存 ${summary.available||0} 个资源 · 按设置跳过 ${summary.skipped||0} 项 · 缺失 ${summary.missing||0} · 未解密 ${summary.encrypted||0} · 不支持 ${summary.unsupported||0} · 校验失败 ${summary.corrupt||0}`;
@@ -110,7 +110,7 @@ function collectionCard(item){
   }
   if(!sticker&&(item.resources||[]).filter(r=>r.kind==='image'&&r.status==='available').length===1)media.classList.add('single');card.append(media);if(!sticker)renderSocial(card,item);if(sticker)card.append(node('div','name',item.name));
   if(item.status==='missing'||item.media_status?.includes('missing'))card.append(node('div','tag','部分资源未缓存或本地文件不可读取'));
-  if(item.media_status?.includes('encrypted'))card.append(node('div','tag','本地图片已找到，但解密材料尚不可用。请在 Your 档案 恢复图片读取后重新导出。'));
+  if(item.media_status?.includes('encrypted'))card.append(node('div','tag','本地图片已找到，但解密材料尚不可用。请在 YourArchive 恢复图片读取后重新导出。'));
   if(item.media_status?.includes('corrupt')||item.media_status?.includes('unsupported'))card.append(node('div','tag','部分本地媒体未通过完整解码或超过处理大小限制，详见资源明细。'));
   if(item.status==='unsupported')card.append(node('div','tag','此条内容的本地数据暂时无法解析'));
   if(item.media_status?.includes('skipped'))card.append(node('div','tag','部分媒体已按导出设置跳过'));

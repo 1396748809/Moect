@@ -49,7 +49,7 @@ export function BrowseIllustration({kind}:{kind:Kind}){
 
 export function RefreshIllustration({kind}:{kind:Kind}){
   return <div className="tutorial-illustration refresh-illustration"><div className="tutorial-mock-window refresh-window">
-    <MockTitle>Your 档案 · {kind==='moments'?'朋友圈':kind==='favorites'?'收藏':'表情包'}</MockTitle>
+    <MockTitle>YourArchive · {kind==='moments'?'朋友圈':kind==='favorites'?'收藏':'表情包'}</MockTitle>
     <div className="mock-refresh-row"><span className="mock-heading">{kind==='moments'?<Images size={16}/>:<Sticker size={16}/>}本地内容</span><span className="mock-refresh-target"><RefreshCw size={12}/>刷新资源快照</span></div>
     <div className="refresh-callout"><svg viewBox="0 0 86 33" aria-hidden="true"><path d="M3 27C28 33 59 23 76 3m-12 2 14-3-1 14"/></svg><span>回来点这里</span></div>
     <div className="mock-updated-list">{[0,1].map(i=><div key={i}><span className="mock-avatar small">{kind==='moments'?<Image size={13}/>:<Smile size={13}/>}</span><span className="mock-skeleton"><i/><i/></span><Check size={12}/></div>)}</div>
@@ -79,7 +79,7 @@ export function ResourceButtonGuide({kind}:{kind:Kind}){
 
 export function TutorialTopBar({label}:{label:string}){
   return <header className="tutorial-topbar">
-    <span className="tutorial-brand"><img src="./icon.svg" alt=""/>Your 档案</span>
+    <span className="tutorial-brand"><img src="./icon.svg" alt=""/>YourArchive</span>
     <span className="tutorial-header-divider"/>
     <span className="tutorial-header-label"><BookOpen size={13}/>{label}</span>
     <WindowDragRegion/><WindowControls/>
@@ -91,15 +91,15 @@ export function AssetTutorial({kind,open,onClose}:{kind:Exclude<Kind,'app'>;open
   const sticker=kind==='stickers',favorite=kind==='favorites',name=sticker?'表情包':favorite?'收藏':'朋友圈'
   const steps=favorite?[
     ['微信里打开“收藏”','打开要保存的收藏。图片点开原图，文件先下载，语音先完整播放。'],
-    ['点“刷新资源快照”','回到 Your 档案 的收藏页面点它，更新收藏列表和语音数据。'],
+    ['点“刷新资源快照”','回到 YourArchive 的收藏页面点它，更新收藏列表和语音数据。'],
     ['选好收藏，再导出','可按类型、日期或关键词筛选。导出后用 HTML 浏览，Markdown 可放入笔记软件。'],
   ]:sticker?[
     ['微信里打开分类','在电脑微信打开“收藏”或想导出的表情专辑，等表情加载出来。'],
-    ['点“刷新资源快照”','回到 Your 档案 点右上角这个按钮，更新表情分类和数量。'],
+    ['点“刷新资源快照”','回到 YourArchive 点右上角这个按钮，更新表情分类和数量。'],
     ['勾选分类，再导出','选好分类，点“导出所选分类”。缺少资源时，可先点“缓存所选表情资源”。'],
   ]:[
     ['微信里打开目标内容','在电脑微信浏览到目标日期，或打开自己、好友的朋友圈。需要原图就点开原图。'],
-    ['点“刷新资源快照”','回到 Your 档案 点右上角这个按钮，更新朋友圈内容列表。'],
+    ['点“刷新资源快照”','回到 YourArchive 点右上角这个按钮，更新朋友圈内容列表。'],
     ['检查预览，再导出','选择“我的朋友圈”“公共朋友圈”或“指定账号”，按需筛选日期，再点导出。'],
   ]
   const finish=()=>{
@@ -113,8 +113,8 @@ export function AssetTutorial({kind,open,onClose}:{kind:Exclude<Kind,'app'>;open
   }
   return <Dialog.Root open={open} onOpenChange={next=>{if(!next)onClose()}}><Dialog.Portal><Dialog.Content className="asset-tutorial" aria-describedby="asset-tutorial-description" onPointerDownOutside={event=>event.preventDefault()} onInteractOutside={event=>event.preventDefault()} onOpenAutoFocus={event=>{event.preventDefault();title.current?.focus()}}>
     <TutorialTopBar label={name+' · 新手教程'}/>
-    <main className="tutorial-main"><div className="tutorial-hero"><Dialog.Title ref={title} tabIndex={-1}>{name}怎么导出？</Dialog.Title><Dialog.Description id="asset-tutorial-description">{sticker?'微信打开分类 → Your 档案 刷新 → 勾选分类导出。':favorite?'微信打开收藏 → Your 档案 刷新 → 勾选收藏导出。':'微信打开内容 → Your 档案 刷新 → 检查预览后导出。'}</Dialog.Description><span className="tutorial-hero-count">01 <i/> 02 <i/> 03</span></div>
-      <div className="tutorial-steps">{steps.map(([title,copy],index)=><section className="tutorial-step" key={title}><div className="tutorial-step-number"><span>0{index+1}</span>{index===0?'在微信':index===1?'在 Your 档案':'保存到电脑'}</div>{index===0?<BrowseIllustration kind={kind}/>:index===1?<RefreshIllustration kind={kind}/>:<ExportIllustration kind={kind}/>}<h2>{title}</h2><p>{copy}</p>{index<2&&<FlowArrow/>}</section>)}</div>
+    <main className="tutorial-main"><div className="tutorial-hero"><Dialog.Title ref={title} tabIndex={-1}>{name}怎么导出？</Dialog.Title><Dialog.Description id="asset-tutorial-description">{sticker?'微信打开分类 → YourArchive 刷新 → 勾选分类导出。':favorite?'微信打开收藏 → YourArchive 刷新 → 勾选收藏导出。':'微信打开内容 → YourArchive 刷新 → 检查预览后导出。'}</Dialog.Description><span className="tutorial-hero-count">01 <i/> 02 <i/> 03</span></div>
+      <div className="tutorial-steps">{steps.map(([title,copy],index)=><section className="tutorial-step" key={title}><div className="tutorial-step-number"><span>0{index+1}</span>{index===0?'在微信':index===1?'在 YourArchive':'保存到电脑'}</div>{index===0?<BrowseIllustration kind={kind}/>:index===1?<RefreshIllustration kind={kind}/>:<ExportIllustration kind={kind}/>}<h2>{title}</h2><p>{copy}</p>{index<2&&<FlowArrow/>}</section>)}</div>
       <ResourceButtonGuide kind={kind}/>
       <div className="tutorial-bottom-note"><CheckCircle2 size={15}/>{sticker?'刷新后仍然少表情？在微信确认对应分类已加载，再试一次。':favorite?'公众号正文需联网读取。失效文章会保留原链接，未下载的附件会标明原因。':'日期只筛选本机已有记录，不会自动加载微信的历史朋友圈。'}</div>
     </main>

@@ -134,7 +134,7 @@ class Window(QMainWindow):
         super().__init__()
         self.service=service
         self.setWindowFlags(Qt.Window|Qt.FramelessWindowHint)
-        self.setWindowTitle('Your 档案 · 聊天记录归档')
+        self.setWindowTitle('YourArchive · 聊天记录归档')
         self.setWindowIcon(QIcon(str(UI/'icon.svg')))
         self.resize(*DEFAULT_SIZE); self.setMinimumSize(*MIN_SIZE)
         self.view=QWebEngineView(self)
@@ -188,7 +188,7 @@ def main():
     parser.add_argument('--smoke',help='Synthetic UI test output directory')
     args=parser.parse_args()
     app=QApplication(sys.argv[:1])
-    app.setApplicationName('Your 档案'); app.setOrganizationName('Moect')
+    app.setApplicationName('YourArchive'); app.setOrganizationName('Moect')
     service=Service(BASE/'ui',root=args.data_dir)
     if args.demo: service.demo()
     window=Window(service); window.show()

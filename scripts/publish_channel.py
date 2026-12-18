@@ -208,7 +208,7 @@ def _publish(draft,uploads=(),dry_run=False,progress=None):
             if source.stat().st_size>20*1024*1024:raise ValueError('静态资源超过分片上限')
             destination.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,destination)
         channel=public/'channel';channel.mkdir(exist_ok=True);shutil.copy2(signed,channel/'stable.json')
-        (public/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>Your 档案</title><p>Your 档案 公告与更新服务</p><a href="https://github.com/mofan6/Moect">项目主页</a>',encoding='utf-8')
+        (public/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>YourArchive</title><p>YourArchive 公告与更新服务</p><a href="https://github.com/mofan6/Moect">项目主页</a>',encoding='utf-8')
         (public/'_headers').write_text('/channel/stable.json\n  Cache-Control: no-store, max-age=0\n/*\n  X-Content-Type-Options: nosniff\n',encoding='utf-8')
         host=urlsplit(config['endpoint']).hostname
         wrangler=ROOT/'wrangler.json'
