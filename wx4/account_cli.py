@@ -197,30 +197,14 @@ def cmd_favorites(args):
     finally:
         archive.close()
 
-    package = None
-    if getattr(args, "zip", False) or getattr(args, "password", None) or getattr(args, "ask_password", False):
-        password = getattr(args, "password", None)
-        if getattr(args, "ask_password", False) and not password:
-            import getpass
-            password = getpass.getpass("压缩包密码（留空 = 不加密）：").strip() or None
-        package = _package(folder, password)
-        if package and getattr(args, "remove_plain", False):
-            import shutil
-            shutil.rmtree(folder, ignore_errors=True)
-            log("     已删除明文目录：%s" % folder)
+    package = _maybe_package(args, folder)
 
     log("")
     log("完成：%s 条收藏，用时 %d 秒" % (result["count"], int(elapsed)))
     if not (package and getattr(args, "remove_plain", False)):
         log("索引页：%s" % result["path"])
         log("输出目录：%s" % folder)
-    if package:
-        log("")
-        log("压缩包：%s" % package["path"])
-        log("  大小  %s" % package["size_text"])
-        log("  加密  %s" % ("AES-256" if package["encrypted"] else "未加密"))
-        log("  sha256")
-        log("  %s" % package["sha256"])
+    _report_package(package)
     return 0
 
 
@@ -233,6 +217,136 @@ def _counted_progress(step=500):
             log("        已处理 %d 条" % count)
 
     return report
+
+
+def _maybe_package(args, folder):
+    """按参数决定是否打包；返回压缩包信息或 None。"""
+    if not (getattr(args, "zip", False) or getattr(args, "password", None)
+            or getattr(args, "ask_password", False)):
+        return None
+    password = getattr(args, "password", None)
+    if getattr(args, "ask_password", False) and not password:
+        import getpass
+        password = getpass.getpass("压缩包密码（留空 = 不加密）：").strip() or None
+    package = _package(folder, password)
+    if package and getattr(args, "remove_plain", False):
+        import shutil
+        shutil.rmtree(folder, ignore_errors=True)
+        log("     已删除明文目录：%s" % folder)
+    return package
+
+
+def _report_package(package):
+    if not package:
+        return
+    log("")
+    log("压缩包：%s" % package["path"])
+    log("  大小  %s" % package["size_text"])
+    log("  加密  %s" % ("AES-256" if package["encrypted"] else "未加密"))
+    log("  sha256")
+    log("  %s" % package["sha256"])
+
+
+def cmd_stickers(args):
+    from core.account_exporting import export_stickers
+
+    decrypted = _decrypted_dir(args)
+    wxid = _wxid(args)
+    log("[1/2] 打开解密库 …")
+    log("     账号 = %s" % (wxid or "(未指定)"))
+    library, archive = _open_archive(decrypted, wxid)
+    try:
+        from core.account_assets import StickerCatalog
+
+        catalog = StickerCatalog(library)
+        summary = catalog.summary()
+        available = summary.get("groups") or []
+        log("     专辑 %d 个，共 %d 张表情" % (len(available), summary.get("total") or 0))
+        for group in available:
+            log("       %-14s %4d 张  %s" % (group["name"], group["count"], group["id"]))
+        if not available:
+            log("没有可导出的表情分类：本机可能尚未缓存表情，或微信里没收藏过。")
+            return 0
+        if getattr(args, "list", False):
+            return 0
+        groups = getattr(args, "group", None)
+        if not groups:
+            groups = [group["id"] for group in available]
+            log("     未指定 --group，导出全部 %d 个分类" % len(groups))
+        known = {group["id"] for group in available}
+        unknown = [key for key in groups if key not in known]
+        if unknown:
+            raise SystemExit("没有这些分类：%s" % ", ".join(unknown))
+        options = {
+            "download": not getattr(args, "no_download", False),
+            "groups": groups,
+            "_theme": None,
+        }
+        log("[2/2] 导出表情包 …  联网取图 = %s" % options["download"])
+        folder = _new_folder(getattr(args, "export_dir", None) or "app/DataBase/export", "stickers")
+        started = time.monotonic()
+        result = export_stickers(archive, library, options, folder, _assets_dir(),
+                                 _progress_reporter(), _noop_cancel, _status)
+        elapsed = time.monotonic() - started
+    finally:
+        archive.close()
+
+    package = _maybe_package(args, folder)
+    log("")
+    log("完成：%s 张表情，用时 %d 秒" % (result["count"], int(elapsed)))
+    if not (package and getattr(args, "remove_plain", False)):
+        log("索引页：%s" % result["path"])
+        log("输出目录：%s" % folder)
+    _report_package(package)
+    return 0
+
+
+def cmd_moments(args):
+    """导出朋友圈：我的 / 公共时间线 / 指定账号。"""
+    from core.account_exporting import export_moments
+
+    scope = getattr(args, "scope", None) or "self"
+    if scope not in ("self", "timeline", "account"):
+        raise SystemExit("范围无效：%s（可选 self / timeline / account）" % scope)
+    author = getattr(args, "author", None) or ""
+    if scope == "account" and not author.strip():
+        raise SystemExit("范围是「指定账号」时必须给 --author（微信号 / 昵称 / UID）")
+    decrypted = _decrypted_dir(args)
+    wxid = _wxid(args)
+    log("[1/2] 打开解密库 …")
+    log("     账号 = %s" % (wxid or "(未指定)"))
+    library, archive = _open_archive(decrypted, wxid)
+    try:
+        options = {
+            "scope": scope,
+            "authorId": author.strip(),
+            "includeImages": not getattr(args, "no_images", False),
+            "includeVideos": not getattr(args, "no_videos", False),
+            "_start": _epoch(getattr(args, "start", None)),
+            "_end": _epoch(getattr(args, "end", None), end_of_day=True),
+            "_theme": None,
+        }
+        labels = {"self": "我的朋友圈", "timeline": "公共朋友圈", "account": "指定账号"}
+        log("[2/2] 导出朋友圈 … 范围 = %s%s"
+            % (labels[scope], ("（" + author + "）") if scope == "account" else ""))
+        log("     时间范围 = %s ~ %s" % (args.start or "最早", args.end or "最新"))
+        log("     含图片 = %s   含视频 = %s" % (options["includeImages"], options["includeVideos"]))
+        folder = _new_folder(getattr(args, "export_dir", None) or "app/DataBase/export", "moments")
+        started = time.monotonic()
+        result = export_moments(archive, library, options, folder, _assets_dir(),
+                                _progress_reporter(), _noop_cancel, _status)
+        elapsed = time.monotonic() - started
+    finally:
+        archive.close()
+
+    package = _maybe_package(args, folder)
+    log("")
+    log("完成：%s 条朋友圈，用时 %d 秒" % (result["count"], int(elapsed)))
+    if not (package and getattr(args, "remove_plain", False)):
+        log("索引页：%s" % result["path"])
+        log("输出目录：%s" % folder)
+    _report_package(package)
+    return 0
 
 
 def cmd_session(args):
@@ -298,6 +412,35 @@ def add_commands(sub):
     f.add_argument("--remove-plain", action="store_true", help="打包成功后删除明文目录（交付用）")
     f.set_defaults(func=cmd_favorites)
 
+    t = sub.add_parser("stickers", help="导出表情包（收藏的表情与专辑）")
+    t.add_argument("--decrypted-dir", default=DEFAULT_DECRYPT_DIR, help="已解密目录（默认 %s）" % DEFAULT_DECRYPT_DIR)
+    t.add_argument("--wxid", help="指定账号 wxid（默认取最近登录账号）")
+    t.add_argument("--export-dir", default="app/DataBase/export", help="导出父目录")
+    t.add_argument("--list", action="store_true", help="只列出分类，不导出")
+    t.add_argument("--group", action="append", help="只导某个专辑（可重复）")
+    t.add_argument("--no-download", action="store_true", help="不联网取图，只用本机缓存")
+    t.add_argument("--zip", action="store_true", help="导出后打成压缩包")
+    t.add_argument("--password", help="压缩包密码（AES-256）")
+    t.add_argument("--ask-password", action="store_true", help="交互输入密码")
+    t.add_argument("--remove-plain", action="store_true", help="打包成功后删除明文目录")
+    t.set_defaults(func=cmd_stickers)
+
+    m = sub.add_parser("moments", help="导出朋友圈：我的 / 公共时间线 / 指定账号")
+    m.add_argument("--decrypted-dir", default=DEFAULT_DECRYPT_DIR, help="已解密目录（默认 %s）" % DEFAULT_DECRYPT_DIR)
+    m.add_argument("--wxid", help="指定账号 wxid（默认取最近登录账号）")
+    m.add_argument("--export-dir", default="app/DataBase/export", help="导出父目录")
+    m.add_argument("--scope", default="self", choices=["self", "timeline", "account"],
+                   help="self=我的朋友圈 timeline=公共朋友圈 account=指定账号")
+    m.add_argument("--author", help="scope=account 时必填：微信号 / 昵称 / UID")
+    m.add_argument("--start", help="起始日期 YYYY-MM-DD（含）")
+    m.add_argument("--end", help="结束日期 YYYY-MM-DD（含）")
+    m.add_argument("--no-images", action="store_true", help="不导出朋友圈图片")
+    m.add_argument("--no-videos", action="store_true", help="不导出朋友圈视频")
+    m.add_argument("--zip", action="store_true", help="导出后打成压缩包")
+    m.add_argument("--password", help="压缩包密码（AES-256）")
+    m.add_argument("--ask-password", action="store_true", help="交互输入密码")
+    m.add_argument("--remove-plain", action="store_true", help="打包成功后删除明文目录")
+    m.set_defaults(func=cmd_moments)
     s = sub.add_parser("session", help="导出会话，支持 html/json/jsonl/txt/csv/md/xlsx/sqlite")
     s.add_argument("--decrypted-dir", default=DEFAULT_DECRYPT_DIR, help="已解密目录（默认 %s）" % DEFAULT_DECRYPT_DIR)
     s.add_argument("--wxid", help="指定账号 wxid（默认取最近登录账号）")
