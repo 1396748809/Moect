@@ -81,6 +81,7 @@ export function App(){
   const [connectTriggerShape,recordConnectTriggerShape]=useDialogTriggerShape()
   const [recoveryTriggerShape,recordRecoveryTriggerShape]=useDialogTriggerShape()
   const [connecting,setConnecting]=useState(false)
+  const [keyConsent,setKeyConsent]=useState(false)
   const [changingAppearance,setChangingAppearance]=useState(false),appearanceBusy=useRef(false)
   const connectJob=useRef(''),autoConnect=useRef(false),quietConnect=useRef(false),refreshing=useRef(false),stateRef=useRef<any>(null)
   const notifiedExports=useRef(new Set<string>())
@@ -324,7 +325,7 @@ export function App(){
   <Dialog open={connectOpen} onOpenChange={setConnectOpen}><DialogContent frosted triggerShape={connectTriggerShape} className="flex max-h-[calc(100vh-2rem)] w-[calc(100%_-_2rem)] flex-col gap-4 p-5 sm:p-8">
     <div className="shrink-0">
       <DialogTitle className="text-lg font-semibold">连接微信</DialogTitle>
-      <DialogDescription className="mt-2 text-[13px] leading-relaxed">保持电脑微信已登录，软件会自动获取读取凭据、整理快照并载入会话。</DialogDescription>
+      <DialogDescription className="mt-2 text-[13px] leading-relaxed">保持电脑微信已登录。连接时，软件会从微信进程的内存中读出数据库密钥，再用它解密本机的数据文件。</DialogDescription>
     </div>
     {!detected&&!connectError?<div className="flex justify-center py-8"><Loader size={20}/></div>:<>
       {detected?.running&&<p className="shrink-0 text-[13px] text-muted-foreground">已检测到运行中的微信，请确认已登录</p>}
@@ -340,10 +341,14 @@ export function App(){
       <button className="shrink-0 self-start text-xs text-muted-foreground hover:text-foreground" onClick={async()=>{const epoch=libraryEpoch.current;try{const a=await call('choose_storage');if(epoch!==libraryEpoch.current)return;if(!a.cancelled){const accounts=a.accounts||[a];const added=new Set(accounts.map((item:any)=>item.id));setDetected({...detected,accounts:[...(detected?.accounts||[]).filter((item:any)=>!added.has(item.id)),...accounts]});setAccount(accounts[0]?.id||'')}}catch(e){setConnectError((e as Error).message)}}}>手动选择数据目录</button>
     </>}
     {connectError&&<p className="shrink-0 text-sm text-red-600">{connectError}</p>}
+    <label className="flex shrink-0 items-start gap-2.5 rounded-xl bg-amber-500/[0.08] px-3.5 py-3 text-[12px] leading-relaxed text-muted-foreground">
+      <input type="checkbox" className="mt-0.5 shrink-0" checked={keyConsent} onChange={event=>setKeyConsent(event.target.checked)}/>
+      <span>我已知晓：上一步会从微信进程内存里提取数据库密钥。微信的用户协议禁止这类规避技术措施，相关风险由使用者自行承担。若不想走这一步，可以改用「打开备份」，直接读取已经解密好的数据。</span>
+    </label>
     <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 mt-2">
       {state.library&&!detected?.accounts.some((a:any)=>a.connected)&&<Button variant="ghost" className="rounded-full text-primary mr-auto" onClick={logout}><LogOut className="w-4 h-4 mr-1.5"/>退出登录</Button>}
       <Button variant="ghost" className="rounded-full" onClick={openConnect}>重新检测</Button>
-      <span className="mr-auto text-xs text-muted-foreground">{connectBusy?'正在整理，请等待完成':!detected?.running?'请先打开电脑微信并登录':!account?'请先选择账号或手动选择数据目录':''}</span><Button className="rounded-full" disabled={!account||!detected?.running||connectBusy} onClick={startConnect}>{connectBusy?'正在连接并整理':'连接并整理'}</Button>
+      <span className="mr-auto text-xs text-muted-foreground">{connectBusy?'正在整理，请等待完成':!detected?.running?'请先打开电脑微信并登录':!account?'请先选择账号或手动选择数据目录':!keyConsent?'请先确认上面的说明':''}</span><Button className="rounded-full" disabled={!account||!detected?.running||connectBusy||!keyConsent} onClick={startConnect}>{connectBusy?'正在连接并整理':'连接并整理'}</Button>
     </div>
   </DialogContent></Dialog>
   <AppTutorial open={onboarding.open} onClose={onboarding.close}/><OnlineCenter summary={state.online} sidebar={sidebar} blocked={!onboarding.checked||tutorialOpen||imageRecoveryHelpOpen||connectOpen||previewOpen||exportOpen}/>
