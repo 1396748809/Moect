@@ -292,6 +292,10 @@ def build_parser():
     # 本地索引与检索：全程不出网。
     from .archive_index import add_commands as add_index_commands
     add_index_commands(sub)
+
+    # 视频清单：只列不导，大小与时长取自消息体。
+    from .video_cli import add_commands as add_video_commands
+    add_video_commands(sub)
     return p
 
 
